@@ -483,99 +483,218 @@ dialog .dialog-dismiss {
   border-radius: 14px;
 }
 
-/* 节点页：搜索、排序、策略组与节点行均为 44px 以上触控目标。 */
+/* 节点页：参考 FlClash 安卓版的单列紧凑卡片，首屏尽量多显示节点。 */
 .node-panel {
-  padding: 15px;
+  padding: 12px;
 }
 .node-top {
-  gap: 12px 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.node-top h2 {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.node-top .actions {
+  display: contents;
 }
 #group-new {
-  min-height: 42px;
-  padding: 7px 12px;
-  border-radius: 13px;
-  font-size: 13px;
+  min-height: 40px;
+  margin-left: 2px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
 }
-.node-top .actions, .log-card .actions {
+.log-card .actions {
   width: 100%;
   gap: 8px;
 }
-.node-top .search, .log-card .search {
+.log-card .search {
   flex: 1 1 100%;
 }
-.node-top .actions select {
-  flex: 1 1 0;
+.node-top .search {
+  grid-column: 1;
+  grid-row: 2;
   min-width: 0;
+  min-height: 42px;
+  padding-left: 10px;
+  gap: 6px;
+  border-radius: 12px;
+}
+.node-top .search input[type=search] {
+  min-height: 40px;
+  padding: 6px 8px 6px 0;
+}
+.node-top #node-sort {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  max-width: 112px;
+  min-height: 42px;
+  padding: 6px 2px 6px 10px;
+  border-radius: 12px;
+  font-size: 14px;
 }
 #btn-test-all {
-  flex: 0 0 auto;
-  min-height: 46px;
-  padding-inline: 14px;
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  gap: 5px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+#btn-test-all .icon {
+  width: 15px;
+  height: 15px;
 }
 .group-tabs {
-  gap: 8px;
-  margin-top: 14px;
-  padding-bottom: 7px;
+  gap: 6px;
+  margin-top: 9px;
+  padding-bottom: 4px;
 }
 .group-tabs button {
-  min-height: 44px;
-  padding: 8px 15px;
-  border-radius: 22px;
-  font-size: 13.5px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  gap: 5px;
 }
 .group-tabs button span {
-  font-size: 12px;
+  font-size: 11.5px;
 }
 .group-details {
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 17px;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 15px;
+}
+.group-details .medallion {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
 }
 .group-details .grow {
   flex: 1 1 180px;
+  min-width: 0;
+}
+.group-details b {
+  font-size: 13.5px;
+}
+#custom-hint {
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.45;
 }
 .group-details button {
   min-height: 42px;
-  padding-inline: 13px;
+  padding-inline: 12px;
+  font-size: 12.5px;
+}
+@media (max-width: 480px) {
+  .group-details .grow {
+    flex: 1 1 calc(100% - 40px);
+  }
+  .group-details > button {
+    flex: 1 1 0;
+  }
 }
 .nodes {
-  gap: 9px;
+  gap: 6px;
 }
 .node {
-  min-height: 64px;
-  border-radius: 18px;
+  min-height: 52px;
+  border-radius: 14px;
 }
 .node-main {
-  min-height: 62px;
-  padding: 11px 8px 11px 13px;
-  gap: 10px;
-  border-radius: 17px;
+  min-height: 49px;
+  padding: 5px 5px 5px 10px;
+  gap: 8px;
+  border-radius: 13px;
+}
+.node .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
 }
 .node-name {
-  font-size: 14.5px;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .node-main .node-label small {
-  margin-top: 2px;
-  font-size: 12px;
+  overflow: hidden;
+  margin-top: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.node-main .node-label small .icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 2px;
 }
 .node-test {
-  min-width: 58px;
-  min-height: 44px;
-  margin-right: 8px;
-  padding: 6px 8px;
-  border-radius: 13px;
-  font-size: 12.5px;
+  min-width: 52px;
+  min-height: 42px;
+  margin-right: 5px;
+  padding: 4px 6px;
+  border-radius: 11px;
+  font-size: 11.5px;
 }
 .delay {
-  gap: 4px;
-  font-size: 12px;
+  gap: 3px;
+  font-size: 11.5px;
+}
+.delay .meter {
+  height: 10px;
 }
 .node-info {
-  margin: 10px 0 12px;
+  margin: 6px 0 7px;
+  gap: 2px 8px;
 }
 .node-info h3, .node-info .hint {
-  font-size: 12.5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+@media (max-width: 340px) {
+  .node-top {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .node-top h2 {
+    grid-column: 1 / -1;
+  }
+  .node-top .search {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .node-top #node-sort {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #btn-test-all {
+    grid-column: 3;
+    grid-row: 2;
+    width: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+  #btn-test-all span {
+    display: none;
+  }
+  #group-new {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
 }
 
 /* 网络页：整行开关可点击，说明层级更清晰。 */

@@ -9,12 +9,18 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.3-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.3-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.3-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.3-debug/ClashNova-Android-1.0.3-debug.apk)（77.7 MB，debug 签名）
-- SHA-256：`98db635cb0373ea0568cac1e401021cd367436f88a65d2d0a5eff23d2e8a9097`
+- 发布页：[Releases · v1.0.4-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.4-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.4-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.4-debug/ClashNova-Android-1.0.4-debug.apk)（77.7 MB，debug 签名）
+- SHA-256：`be433dac8cc2ef11e8235267fe365805c991ec815acb78e33015b22555dba2eb`
 
 ### 更新记录
 
+- `v1.0.4`（versionCode 5）：节点页紧凑化（参考 FlClash 安卓版）+ 自建策略组显示适配。
+  - 手机端节点页改为两行工具栏：第一行「策略组 + 新建策略组 + 本组测速」，第二行「搜索 + 默认排序」，不再让搜索和排序各占一整行。
+  - 节点行高度从 64px 降到 52px、行间距从 9px 降到 6px、头像从 34px 降到 28px；节点名称与协议单行省略，延迟 / 测速按钮 42px 高并靠右对齐，视觉对齐 FlClash 的紧凑代理卡片。
+  - 策略组 Tab 高度 44→40px、间距收紧；节点信息行（「手动选择 · N 项 / 当前选择 …」）字号 12px 并压缩上下留白；搜索框提示改为「搜索节点」；320px 小屏下「本组测速」收为 42px 图标按钮（保留 `aria-label` 与 `title`）。
+  - 首屏完整可见节点数（模拟）：393×852 从约 5 个增至 9 个，360×640 为 5 个，320×568 为 4 个；仍保持 40px+ 触控目标、底栏固定、内容不被遮挡、横向溢出为 0。
+  - 自建策略组详情条同步压缩：手机上「编辑 / 使用中（使用此组）」等宽整行、42px 高。新建「美国优选」→ 节点页 Tab 出现闪电图标与节点数 → 「使用此组」→ 编辑改名 → 删除，以及父组「主线路」列表里的子策略组行、概览策略组摘要与深色模式，均已通过模拟交互验证（自建组业务逻辑沿用桌面版，未改动）。
 - `v1.0.3`（versionCode 4）：Android 手机界面改版。
   - 导航栏从顶部迁移为固定底部导航（5 个 Tab 等分、图标在上文字在下、选中态胶囊高亮），顶栏压缩为 58px 紧凑 App Bar，外观入口改为圆形图标按钮。
   - 外观面板改为底部弹层（遮罩 + 拖动条 + 主题模式 / 主题色 / 完成按钮），关闭时解锁页面滚动；`Escape` / 返回键 / 点遮罩均可关闭。
@@ -34,12 +40,13 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 4` / `v1.0.3`，77,742,004 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 5` / `v1.0.4`，77,742,504 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
 - 真机反馈：`v1.0.0` 复现 `yaml: found unknown escape character`，已在 `v1.0.1` 修复；`v1.0.1` 复现「核心未启用 VPN 接管」，已在 `v1.0.2` 修复（自编译核心 + DNS 修正）。
 - `v1.0.3` 为界面改版，核心与 VPN 逻辑同 `v1.0.2`；底部导航、顶部栏、底部弹层、各页布局、系统栏同步与返回键已通过 393×852 / 360×640 移动视口模拟与交互脚本验证，并重新编译 APK。
-- **`v1.0.3`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），VPN 建立、实际代理转发与系统栏真机观感需要安装后确认。
+- `v1.0.4` 在 `v1.0.3` 基础上压缩节点页（参考 FlClash 安卓版）：节点行 64→52px、行间距 9→6px、头像 34→28px、工具栏两行布局、策略组 Tab 44→40px；393×852 首屏完整可见节点由 5 个增至 9 个，360×640 为 5 个，320×568 为 4 个；自建策略组的新建 / 使用 / 编辑 / 删除与深浅色显示已通过模拟交互验证，布局审计（393 / 360 / 320 / 768 / 横屏 852×393）横向溢出为 0、无小于 40px 的控件、内容不被底栏遮挡。
+- **`v1.0.4`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），VPN 建立、实际代理转发与界面真机观感需要安装后确认。
 
 ## 与桌面版对照
 
@@ -165,7 +172,7 @@ adb logcat -s NovaController NovaService NovaHttp NovaWeb
 - 桌面版功能里系统代理、局域网共享、应用内更新在 Android 上不可用，已在界面隐藏或返回明确提示。
 - 首次启动在 Android 13+ 会请求通知权限（用于显示 VPN 状态通知）。
 - 三种 ABI 的 `libmihomo.so` 全部打在一个 APK 里所以体积较大，如需可分 ABI 拆包。
-- 端到端代理转发与 `v1.0.3` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与 `v1.0.3` 的界面改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- 端到端代理转发与 `v1.0.3` / `v1.0.4` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与 `v1.0.3` / `v1.0.4` 的界面改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
 
 ## 依赖与许可
 
