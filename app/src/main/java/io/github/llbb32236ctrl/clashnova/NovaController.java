@@ -49,6 +49,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Clash Nova Android 的本地控制核心：配置/订阅、mihomo 生命周期、策略组、测速与用量。
@@ -56,7 +58,7 @@ import java.util.concurrent.TimeoutException;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.1";
+    public static final String VERSION = "1.0.2";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -88,6 +90,7 @@ public class NovaController {
     private volatile Set<String> knownNames = null;
     private CompletableFuture<JSONObject> startFuture = null;
     private volatile boolean vpnActive = false;
+    private volatile String lastCoreProblem = null;
 
     private final Deque<String> logLines = new ArrayDeque<>();
     private WeakReference<MainActivity> activityRef;
@@ -550,6 +553,9 @@ public class NovaController {
             hijack.put("any:53");
             hijack.put("tcp://any:53");
             tun.put("dns-hijack", hijack);
+            JSONArray inet6 = new JSONArray();
+            inet6.put("fdfe:dcba:9876::1/126");
+            tun.put("inet6-address", inet6);
         } catch (Exception ignored) {
         }
         return tun;
@@ -566,10 +572,44 @@ public class NovaController {
         Object org = Json.toOrg(grouped);
         JSONObject runtime = org instanceof JSONObject ? (JSONObject) org : new JSONObject();
         try {
-            if (fd > 0) runtime.put("tun", tunConfig(fd));
+            if (fd > 0) {
+                runtime.put("tun", tunConfig(fd));
+                applyTunDns(runtime);
+            }
         } catch (Exception ignored) {
         }
         return runtime;
+    }
+
+    /**
+     * VPN 模式下对齐桌版 app/desktop/network.mjs 的 createNetworkConfig：
+     * 强制开启 mihomo DNS 并默认使用 fake-ip，避免订阅未配置 dns 时 TUN 接管后无法解析域名。
+     */
+    private void applyTunDns(JSONObject runtime) {
+        try {
+            JSONObject existing = runtime.optJSONObject("dns");
+            JSONObject dns = new JSONObject();
+            dns.put("enhanced-mode", "fake-ip");
+            dns.put("fake-ip-range", "198.18.0.1/16");
+            if (existing != null) {
+                for (Iterator<String> it = existing.keys(); it.hasNext(); ) {
+                    String key = it.next();
+                    dns.put(key, existing.opt(key));
+                }
+            }
+            dns.put("enable", true);
+            Object nameserver = existing != null ? existing.opt("nameserver") : null;
+            boolean hasNameserver = (nameserver instanceof JSONArray && ((JSONArray) nameserver).length() > 0)
+                    || (nameserver instanceof String && !((String) nameserver).isEmpty());
+            if (!hasNameserver) {
+                JSONArray servers = new JSONArray();
+                servers.put("system");
+                dns.put("nameserver", servers);
+            }
+            dns.remove("listen");
+            runtime.put("dns", dns);
+        } catch (Exception ignored) {
+        }
     }
 
     private Map<String, Object> baseConfig(Map<String, Object> data) {
@@ -739,6 +779,7 @@ public class NovaController {
         // Json.stringify 只转义 JSON/YAML 都支持的字符，且保持 "/" 原样。
         final String payload = Json.stringify(runtime);
         writePrivate(configFile, payload);
+        lastCoreProblem = null;
         log("starting core mixed=" + mixed + " controller=" + control);
         final Process process;
         java.io.FileDescriptor savedErr = null;
@@ -805,9 +846,31 @@ public class NovaController {
             }
             if (version == null) throw new NovaError("等待 mihomo 核心就绪超时");
             if (tunFd > 0) {
-                Object configs = MihomoApi.request(control, secret(), "GET", "/configs", null, 2500);
-                JSONObject tun = configs instanceof JSONObject ? ((JSONObject) configs).optJSONObject("tun") : null;
-                if (tun == null || !tun.optBoolean("enable")) throw new NovaError("核心未启用 VPN 接管");
+                // 外部控制 API 在 applyRoute 阶段先于 updateTun 启动，GET /configs 可能短暂
+                // 返回 tun.enable=false；轮询等待 TUN 就绪，超时后带上核心给出的错误原因。
+                boolean tunEnabled = false;
+                long tunDeadline = System.currentTimeMillis() + 15000;
+                while (System.currentTimeMillis() < tunDeadline) {
+                    checkAttempt(attempt);
+                    if (!process.isAlive()) {
+                        throw new NovaError("mihomo 已退出（code=" + safeExit(process) + "）");
+                    }
+                    Object configs = null;
+                    try {
+                        configs = MihomoApi.request(control, secret(), "GET", "/configs", null, 2500);
+                    } catch (Throwable ignored) {
+                    }
+                    JSONObject tun = configs instanceof JSONObject ? ((JSONObject) configs).optJSONObject("tun") : null;
+                    if (tun != null && tun.optBoolean("enable")) {
+                        tunEnabled = true;
+                        break;
+                    }
+                    Thread.sleep(200);
+                }
+                if (!tunEnabled) {
+                    String detail = lastCoreProblem;
+                    throw new NovaError("核心未启用 VPN 接管" + (detail != null && !detail.isEmpty() ? "：" + detail : "，请查看运行日志"));
+                }
             }
             checkAttempt(attempt);
             reapplySelection(profile);
@@ -863,10 +926,24 @@ public class NovaController {
             String line;
             while ((line = reader.readLine()) != null) {
                 String cleaned = scrub(line);
-                if (cleaned != null && !cleaned.isEmpty()) addLogLine(cleaned);
+                if (cleaned != null && !cleaned.isEmpty()) {
+                    addLogLine(cleaned);
+                    String problem = coreProblem(cleaned);
+                    if (problem != null) lastCoreProblem = problem;
+                }
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static String coreProblem(String line) {
+        if (line == null) return null;
+        String lower = line.toLowerCase(Locale.ROOT);
+        if (!lower.contains("level=error") && !lower.contains("level=fatal")) return null;
+        Matcher matcher = Pattern.compile("msg=\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(line);
+        String text = matcher.find() ? matcher.group(1) : line;
+        text = scrub(text);
+        return text != null && text.length() > 240 ? text.substring(0, 240) + "…" : text;
     }
 
     private void reapplySelection(JSONObject profile) {

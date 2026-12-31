@@ -141,7 +141,12 @@ public class NovaService extends VpnService {
             builder.addRoute("0.0.0.0", 0);
             builder.addAddress("fdfe:dcba:9876::1", 126);
             builder.addRoute("::", 0);
-            builder.addDnsServer("172.19.0.1");
+            // 网关地址会被内核的本地路由消化，DNS 必须指向同网段内的独立地址
+            // （与 ClashMetaForAndroid 一致：网关 .1 / 门户与 DNS .2），否则查询不会进入 tun。
+            builder.addDnsServer("172.19.0.2");
+            builder.addDnsServer("fdfe:dcba:9876::2");
+            builder.addRoute("172.19.0.2", 32);
+            builder.addRoute("fdfe:dcba:9876::2", 128);
             builder.setBlocking(false);
             try {
                 // 本应用（以及同 uid 的 mihomo 子进程）的流量不进入 tun，避免回环。

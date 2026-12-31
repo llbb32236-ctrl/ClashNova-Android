@@ -3,6 +3,21 @@
 Clash Nova（星云）是独立的 Windows x64 桌面应用，基于 [llbb32236-ctrl/magpie-flclash 1.2.0](https://github.com/llbb32236-ctrl/magpie-flclash/tree/2b94425f8225f04bd8229220fbe33da72142e37c) 开发。
 桌面适配代码与原插件采用 GPL-3.0-only，见 `LICENSE`。本软件不隶属于 Magpie、FlClash 或 MetaCubeX。
 
+## mihomo（Android 自编译核心）
+
+- 项目：MetaCubeX/mihomo — https://github.com/MetaCubeX/mihomo
+- 版本：v1.19.33（本地版本标识 `v1.19.33-nova`）
+- 许可：GPL-3.0
+- Android 包内的 `libmihomo.so`（arm64-v8a / armeabi-v7a / x86_64）由上述 v1.19.33 源码自编译，仅应用了
+  `patches/mihomo-v1.19.33-android-skip-package-rules.patch` 一处修改：`listener/sing_tun/server_android.go` 的
+  `buildAndroidRules` 在读取 `/data/system/packages.xml` 失败时记录警告并跳过 Android 包规则（本工程的
+  `VpnService` 不使用包级路由规则），而不是让 TUN 创建失败。
+- 构建标签 `with_gvisor`、`CGO_ENABLED=1`（NDK clang）、Go 1.25.4；复现方法见 `README.md` 的「核心 `libmihomo.so` 自编译」。
+- SHA-256：
+  - `arm64-v8a/libmihomo.so`：`5c79eb41f6db1545e26206c43bc8ccf8c61004e288703da8656d0f9273693141`
+  - `armeabi-v7a/libmihomo.so`：`c9c374ccf84d7aab49cbb3ae9203506491b49b50209d313548536cb45d91d1f3`
+  - `x86_64/libmihomo.so`：`a1cc6527d49213fdbe952ba051086bacd7a5d60f43a9d1e6c6ad2fe5247f82e6`
+
 ## Electron
 
 Electron 45.8.3，MIT。运行时来自 [Electron 官方发布](https://github.com/electron/electron/releases/tag/v45.8.3)。

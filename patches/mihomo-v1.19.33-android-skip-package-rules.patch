@@ -1,0 +1,17 @@
+diff --git a/listener/sing_tun/server_android.go b/listener/sing_tun/server_android.go
+index f180bd3..4db5719 100644
+--- a/listener/sing_tun/server_android.go
++++ b/listener/sing_tun/server_android.go
+@@ -49,7 +49,11 @@ func getPackageManager() (tun.PackageManager, error) {
+ func (l *Listener) buildAndroidRules(tunOptions *tun.Options) error {
+ 	packageManager, err := getPackageManager()
+ 	if err != nil {
+-		return err
++		// Clash Nova Android standalone build: /data/system/packages.xml is not
++		// readable by regular apps. The VpnService wrapper does not use package
++		// based routing rules, so skip them instead of failing TUN creation.
++		log.Warnln("[TUN] skip android package rules: %s", err.Error())
++		return nil
+ 	}
+ 	tunOptions.BuildAndroidRules(packageManager, l.handler)
+ 	return nil
