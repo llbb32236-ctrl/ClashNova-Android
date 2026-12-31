@@ -156,6 +156,31 @@ import { setupUpdates } from './update.js'
   }
 
   const themeLabels = { system: '跟随系统', light: '浅色', dark: '深色' }
+  function toHexColor(value, fallback) {
+    const text = String(value || '').trim()
+    const rgb = text.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i)
+    if (rgb) {
+      return '#' + rgb.slice(1, 4)
+        .map(part => Math.max(0, Math.min(255, Math.round(Number(part)))).toString(16).padStart(2, '0')).join('')
+    }
+    const srgb = text.match(/^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/i)
+    if (srgb) {
+      return '#' + srgb.slice(1, 4)
+        .map(part => Math.max(0, Math.min(255, Math.round(Number(part) * 255))).toString(16).padStart(2, '0')).join('')
+    }
+    return fallback
+  }
+  function syncSystemBars() {
+    const dark = document.documentElement.dataset.theme === 'dark'
+    const body = getComputedStyle(document.body)
+    const navNode = $('#tabs')
+    const navBackground = navNode ? getComputedStyle(navNode).backgroundColor : body.backgroundColor
+    const status = toHexColor(body.backgroundColor, dark ? '#101223' : '#f6f7fc')
+    const nav = toHexColor(navBackground, dark ? '#1c2036' : '#ffffff')
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta) meta.setAttribute('content', status)
+    try { window.NovaSystem?.setBars(status, nav, dark) } catch {}
+  }
   function applyAppearance(preference) {
     const { theme, accent } = preference
     const actual = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme
@@ -163,12 +188,13 @@ import { setupUpdates } from './update.js'
     document.documentElement.dataset.accent = accent
     $('#theme-label').textContent = themeLabels[theme]
     $('#theme-icon').replaceChildren(icon({ system: 'monitor', light: 'sun', dark: 'moon' }[theme]))
-    for (const button of document.querySelectorAll('#appearance-panel button')) {
+    for (const button of document.querySelectorAll('#appearance-panel button[data-theme], #appearance-panel button[data-accent]')) {
       const chosen = button.dataset.theme === theme || button.dataset.accent === accent
       button.setAttribute('aria-pressed', String(chosen))
       button.classList.toggle('on', chosen)
     }
     ui.appearance = preference
+    syncSystemBars()
   }
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
   applyAppearance({ theme: 'system', accent: 'nova' })
@@ -176,20 +202,27 @@ import { setupUpdates } from './update.js'
   function showThemes(open) {
     $('#btn-appearance').setAttribute('aria-expanded', String(open))
     $('#appearance-panel').classList.toggle('hidden', !open)
+    $('#appearance-backdrop')?.classList.toggle('hidden', !open)
+    document.body.classList.toggle('sheet-open', open)
+  }
+  function closeThemes() {
+    showThemes(false)
+    $('#btn-appearance').focus()
   }
   $('#btn-appearance').addEventListener('click', () => showThemes($('#appearance-panel').classList.contains('hidden')))
   document.addEventListener('click', event => {
-    if (!event.target.closest('#appearance')) showThemes(false)
+    if (!event.target.closest('#appearance') && !event.target.closest('#appearance-panel')) showThemes(false)
   })
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && !$('#appearance-panel').classList.contains('hidden')) {
-      showThemes(false)
-      $('#btn-appearance').focus()
+      closeThemes()
     }
   })
+  $('#appearance-backdrop')?.addEventListener('click', closeThemes)
+  for (const closer of document.querySelectorAll('[data-close-appearance]')) closer.addEventListener('click', closeThemes)
   $('#appearance-panel').addEventListener('click', async event => {
     const button = event.target.closest('button')
-    if (!button || ui.savingAppearance) return
+    if (!button || ui.savingAppearance || (!button.dataset.theme && !button.dataset.accent)) return
     const next = { ...ui.appearance, ...button.dataset }
     const previous = ui.appearance
     applyAppearance(next)
@@ -603,7 +636,10 @@ import { setupUpdates } from './update.js'
     drawRate('up', traffic?.uploadTotal)
     drawRate('down', traffic?.downloadTotal)
     const version = status.coreVersion ? 'mihomo v' + String(status.coreVersion).replace(/^v+/i, '') : 'mihomo'
-    $('#ov-version').textContent = version
+    const versionMatch = /^(mihomo)(\s+)(.+)$/.exec(version)
+    $('#ov-version').replaceChildren(...(versionMatch
+      ? [document.createTextNode(versionMatch[1] + versionMatch[2]), el('span', { class: 'version-token' }, versionMatch[3])]
+      : [document.createTextNode(version)]))
     $('#ov-platform').textContent = [status.platform === 'android' ? 'Android' : status.platform, status.arch].filter(Boolean).join(' · ') || '—'
     $('#ov-profile').textContent = status.activeProfileName || '添加配置'
     $('#ov-profile').title = status.activeProfileName || '前往配置'
@@ -1134,7 +1170,7 @@ import { setupUpdates } from './update.js'
 
   for (const [selector, kind, title] of [
     ['#chk-takeover','proxy','系统代理'], ['#net-proxy','proxy','系统代理'],
-    ['#net-tun','tun','TUN 模式'], ['#quick-tun','tun','TUN 模式'], ['#net-share','share','局域网共享'],
+    ['#net-tun','tun','VPN 接管'], ['#quick-tun','tun','VPN 接管'], ['#net-share','share','局域网共享'],
   ]) $(selector).addEventListener('change', event => setFeature(event.currentTarget,kind,title))
 
   $('#save-port').addEventListener('click', event => {
@@ -1339,6 +1375,24 @@ import { setupUpdates } from './update.js'
     if (document.visibilityState === 'visible') refresh()
     else clearTimeout(ui.refreshTimer)
   })
+
+  window.novaHandleBack = () => {
+    const modal = document.querySelector('dialog[open]')
+    if (modal) {
+      if (modal.getAttribute('aria-busy') === 'true') return true
+      modal.close('cancel')
+      return true
+    }
+    if (!$('#appearance-panel').classList.contains('hidden')) {
+      closeThemes()
+      return true
+    }
+    if (ui.tab !== 'overview') {
+      setTab('overview')
+      return true
+    }
+    return false
+  }
 
   refresh()
 })()

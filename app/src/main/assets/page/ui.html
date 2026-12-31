@@ -2,8 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f7fc">
 <meta name="pc-session" content="%%PC_SESSION%%">
 <title>Clash Nova · 星云</title>
 <link rel="icon" href="icon.svg">
@@ -18,35 +19,12 @@
       <h1>Clash Nova <span class="nova-cn">星云</span></h1>
       <span id="pill" class="pill" role="status"><i></i><span id="pill-text">连接中</span></span>
     </div>
-    <nav class="tabs" id="tabs" aria-label="Clash Nova">
-      <button type="button" data-tab="overview" class="tab active" aria-current="page"><i data-icon="dashboard"></i>概览</button>
-      <button type="button" data-tab="profiles" class="tab"><i data-icon="file"></i>配置</button>
-      <button type="button" data-tab="nodes" class="tab"><i data-icon="globe"></i>节点</button>
-      <button type="button" data-tab="routes" class="tab"><i data-icon="route"></i>网络</button>
-      <button type="button" data-tab="logs" class="tab"><i data-icon="log"></i>日志</button>
-    </nav>
     <div class="top-actions">
       <button type="button" class="btn soft" id="btn-update" aria-haspopup="dialog" aria-controls="update-dialog" title="检查软件更新" hidden><i data-icon="download"></i><span>检查更新</span></button>
       <div id="appearance">
-        <button type="button" class="btn soft" id="btn-appearance" aria-expanded="false" aria-controls="appearance-panel" aria-label="切换主题" title="切换主题">
+        <button type="button" class="btn soft" id="btn-appearance" aria-expanded="false" aria-controls="appearance-panel" aria-label="外观设置" title="外观设置">
           <i id="theme-icon" data-icon="monitor"></i><span id="theme-label">跟随系统</span><i data-icon="down"></i>
         </button>
-        <div id="appearance-panel" class="popover hidden" role="group" aria-label="外观设置">
-          <h3>主题模式</h3>
-          <div class="seg theme-options" id="theme-options">
-            <button type="button" data-theme="system"><i data-icon="monitor"></i>系统</button>
-            <button type="button" data-theme="light"><i data-icon="sun"></i>浅色</button>
-            <button type="button" data-theme="dark"><i data-icon="moon"></i>深色</button>
-          </div>
-          <h3>主题色</h3>
-          <div id="accent-options">
-            <button data-accent="nova" aria-label="星云蓝紫" title="星云蓝紫"><i data-icon="check"></i></button>
-            <button data-accent="coral" aria-label="珊瑚红" title="珊瑚红"><i data-icon="check"></i></button>
-            <button data-accent="blue" aria-label="海湾蓝" title="海湾蓝"><i data-icon="check"></i></button>
-            <button data-accent="jade" aria-label="松石绿" title="松石绿"><i data-icon="check"></i></button>
-            <button data-accent="violet" aria-label="鸢尾紫" title="鸢尾紫"><i data-icon="check"></i></button>
-          </div>
-        </div>
       </div>
       <button id="btn-refresh" class="btn icon-btn soft" type="button" title="刷新状态" aria-label="刷新状态"><i data-icon="refresh"></i></button>
     </div>
@@ -239,10 +217,10 @@
           <p class="hint">停止核心后可修改首选端口。端口已被占用时，以概览显示的实际端口为准。</p>
         </article>
         <article class="card net-card">
-          <div class="card-head"><h2><i data-icon="layers"></i>VPN 接管</h2><input class="switch" type="checkbox" id="net-tun" aria-label="启用 VPN 接管"></div>
+          <label class="card-head net-switch-row"><h2><i data-icon="layers"></i>VPN 接管</h2><input class="switch" type="checkbox" id="net-tun" aria-label="启用 VPN 接管"></label>
           <p class="hint">使用 Android VpnService 创建虚拟网卡，把整机流量交给内置的 mihomo 核心分流。请先关闭其他 VPN 应用。</p>
           <div class="net-detail"><span>虚拟网卡</span><b id="tun-detail">未启用</b></div>
-          <div class="notices"><span class="chip">VpnService</span><span class="chip">gVisor</span><span class="chip">仅本机应用</span></div>
+          <div class="notices"><span class="chip">VpnService</span><span class="chip">gVisor</span><span class="chip">本应用直连</span></div>
           <p class="hint">首次开启需要在系统弹窗中允许 Clash Nova 建立 VPN 连接。退出应用时会自动断开。本应用自身的流量不会进入 VPN，避免回环。</p>
         </article>
         <article class="card net-card" hidden>
@@ -254,7 +232,7 @@
           <p class="hint">只共享代理服务，管理接口始终仅限本机。不要把共享端口映射到公网。</p>
         </article>
         <article class="card net-card">
-          <div class="card-head"><h2><i data-icon="bolt"></i>启动时连接</h2><input class="switch" type="checkbox" id="chk-autostart" aria-label="启动软件时自动连接"></div>
+          <label class="card-head net-switch-row"><h2><i data-icon="bolt"></i>启动时连接</h2><input class="switch" type="checkbox" id="chk-autostart" aria-label="启动软件时自动连接"></label>
           <p class="hint">打开软件时自动启动已选择的配置并建立 VPN。首次使用或授权被撤销时，系统会再次确认。</p>
           <div class="net-detail"><span>返回键</span><b>退到后台并保持连接</b></div>
           <p class="hint">通知栏会常驻显示 VPN 状态，可在通知中直接断开或停止服务。下拉通知点击「断开 VPN」即可停止核心并关闭虚拟网卡。</p>
@@ -277,6 +255,13 @@
       </article>
     </section>
   </main>
+  <nav class="tabs bottom-nav" id="tabs" aria-label="主导航">
+    <button type="button" data-tab="overview" class="tab active" aria-current="page"><i data-icon="dashboard"></i>概览</button>
+    <button type="button" data-tab="profiles" class="tab"><i data-icon="file"></i>配置</button>
+    <button type="button" data-tab="nodes" class="tab"><i data-icon="globe"></i>节点</button>
+    <button type="button" data-tab="routes" class="tab"><i data-icon="route"></i>网络</button>
+    <button type="button" data-tab="logs" class="tab"><i data-icon="log"></i>日志</button>
+  </nav>
 </div>
 <dialog class="nova-dialog update-dialog" id="update-dialog" aria-labelledby="update-title" aria-describedby="update-message">
   <div class="dialog-top">
@@ -308,7 +293,7 @@
   </div>
   <div class="editor-body">
     <p class="hint" id="editor-caption"></p>
-    <label class="editor-field">策略组名称<input type="text" id="group-name" maxlength="48" autocomplete="off" placeholder="例如 美国优选" autofocus></label>
+    <label class="editor-field">策略组名称<input type="text" id="group-name" maxlength="48" autocomplete="off" placeholder="例如 美国优选"></label>
     <div class="editor-modes" role="group" aria-label="分组方式">
       <button type="button" data-kind="region"><i data-icon="globe"></i>按地区匹配</button>
       <button type="button" data-kind="manual"><i data-icon="check"></i>手动勾选</button>
@@ -360,6 +345,31 @@
     <button class="btn primary" id="quota-save" type="button">保存</button>
   </div>
 </dialog>
+<div id="appearance-panel" class="popover hidden" role="dialog" aria-modal="true" aria-labelledby="appearance-title">
+  <div class="sheet-head">
+    <div>
+      <h2 id="appearance-title">外观设置</h2>
+      <p>选择主题模式与主题色</p>
+    </div>
+    <button type="button" class="icon-btn sheet-close" data-close-appearance aria-label="关闭外观设置"><i data-icon="close"></i></button>
+  </div>
+  <h3>主题模式</h3>
+  <div class="seg theme-options" id="theme-options">
+    <button type="button" data-theme="system"><i data-icon="monitor"></i>系统</button>
+    <button type="button" data-theme="light"><i data-icon="sun"></i>浅色</button>
+    <button type="button" data-theme="dark"><i data-icon="moon"></i>深色</button>
+  </div>
+  <h3>主题色</h3>
+  <div id="accent-options">
+    <button data-accent="nova" aria-label="星云蓝紫" title="星云蓝紫"><i data-icon="check"></i></button>
+    <button data-accent="coral" aria-label="珊瑚红" title="珊瑚红"><i data-icon="check"></i></button>
+    <button data-accent="blue" aria-label="海湾蓝" title="海湾蓝"><i data-icon="check"></i></button>
+    <button data-accent="jade" aria-label="松石绿" title="松石绿"><i data-icon="check"></i></button>
+    <button data-accent="violet" aria-label="鸢尾紫" title="鸢尾紫"><i data-icon="check"></i></button>
+  </div>
+  <button type="button" class="btn primary sheet-done" data-close-appearance>完成</button>
+</div>
+<div id="appearance-backdrop" class="sheet-backdrop hidden" aria-hidden="true"></div>
 <div id="toast" class="toast hidden" role="status"></div>
 <script type="module" src="app.js"></script>
 </body>

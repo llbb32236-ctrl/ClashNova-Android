@@ -1,41 +1,1064 @@
-/* Android WebView 适配层：在桌版响应式样式之上处理刘海、安全区与触控细节。 */
+/* Android WebView 适配层：Material 风格底栏、底部弹层、触控尺寸与安全区。 */
+:root {
+  --android-gutter-left: max(14px, env(safe-area-inset-left, 0px));
+  --android-gutter-right: max(14px, env(safe-area-inset-right, 0px));
+  --android-topbar-h: 58px;
+  --android-bottomnav-h: 62px;
+}
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  background: var(--bg);
 }
 body {
+  min-height: 100dvh;
+  padding-bottom: 0;
   overscroll-behavior-y: none;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.shell {
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-left: max(clamp(16px, 2.3vw, 38px), env(safe-area-inset-left, 0px));
-  padding-right: max(clamp(16px, 2.3vw, 38px), env(safe-area-inset-right, 0px));
+body, #tabs {
+  transition: color .16s, border-color .16s;
 }
-button, .tab, .node-main, .node-test, .switch, label.toggle {
+body.sheet-open {
+  overflow: hidden;
+}
+button, .tab, .node-main, .node-test, .switch, label.toggle, label.net-switch-row {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-#btn-update { display: none !important; }
-.toggle { min-height: 56px; cursor: pointer; }
-.nova-dialog { max-height: 92dvh; overflow-y: auto; }
-.log { -webkit-overflow-scrolling: touch; }
-.node-list, .nodes, #member-items { -webkit-overflow-scrolling: touch; }
+#btn-update {
+  display: none !important;
+}
+.shell {
+  max-width: none;
+  margin: 0 auto;
+  padding: 0 var(--android-gutter-right) calc(74px + env(safe-area-inset-bottom, 0px)) var(--android-gutter-left);
+}
+main {
+  min-width: 0;
+  padding-top: 10px;
+}
+
+/* 紧凑顶栏：仅保留品牌、运行状态、外观与刷新。 */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  grid-template-columns: none;
+  justify-items: stretch;
+  min-height: calc(var(--android-topbar-h) + env(safe-area-inset-top, 0px));
+  margin: 0 calc(0px - var(--android-gutter-right)) 0 calc(0px - var(--android-gutter-left));
+  padding: calc(8px + env(safe-area-inset-top, 0px)) var(--android-gutter-right) 8px var(--android-gutter-left);
+  gap: 8px;
+  background: var(--wash);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+}
+.brand {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 9px;
+  overflow: hidden;
+}
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.brand h1 {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -.4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pill {
+  flex: none;
+  padding: 4px 9px;
+  gap: 5px;
+  font-size: 12px;
+}
+#pill i {
+  width: 7px;
+  height: 7px;
+}
+.top-actions {
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-left: auto;
+}
+.top-actions .btn.icon-btn, #btn-appearance {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+.top-actions .icon {
+  width: 19px;
+  height: 19px;
+}
+#btn-appearance #theme-label, #btn-appearance > i:not(#theme-icon) {
+  display: none !important;
+}
+#btn-appearance > #theme-icon {
+  display: inline-grid;
+}
+
+/* 固定底部导航：五等分、图标 + 标签、选中态胶囊指示。 */
+#tabs.tabs.bottom-nav {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  grid-row: auto;
+  grid-column: auto;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+  gap: 2px;
+  background: var(--surface);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: 0 -4px 18px color-mix(in srgb, var(--text) 8%, transparent);
+}
+#tabs.tabs.bottom-nav .tab {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 52px;
+  height: auto;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px 3px;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+#tabs.tabs.bottom-nav .tab > [data-icon] {
+  width: 56px;
+  height: 30px;
+  border-radius: 16px;
+  background: transparent;
+  transition: background-color .16s;
+}
+#tabs.tabs.bottom-nav .tab .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.9;
+}
+#tabs.tabs.bottom-nav .tab.active,
+html[data-accent="nova"] #tabs.tabs.bottom-nav .tab.active {
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+}
+#tabs.tabs.bottom-nav .tab.active > [data-icon] {
+  background: var(--soft);
+}
+
+/* 外观设置：Android 底部弹层 + 遮罩。 */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(8 11 30 / 44%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+#appearance-panel.popover {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 75;
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top, 0px));
+  margin: 0 auto;
+  padding: 10px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 26px 26px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -16px 50px rgb(6 9 30 / 28%);
+  animation: android-sheet-up .22s cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes android-sheet-up {
+  from { transform: translateY(28px); opacity: .4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+#appearance-panel.popover::before {
+  content: '';
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 32%, transparent);
+}
+#appearance-panel .sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+#appearance-panel .sheet-head h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -.2px;
+}
+#appearance-panel .sheet-head p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+#appearance-panel .sheet-close {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: -4px -6px 0 0;
+  background: var(--quiet);
+  color: var(--muted);
+}
+#appearance-panel .sheet-close .icon {
+  width: 17px;
+  height: 17px;
+}
+#appearance-panel h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+#appearance-panel .theme-options {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 17px;
+  background: var(--quiet);
+}
+#appearance-panel .theme-options button {
+  flex: 1;
+  height: 46px;
+  padding: 0 8px;
+  border-radius: 13px !important;
+  font-size: 13.5px;
+}
+#appearance-panel .theme-options button.on {
+  border-radius: 14px !important;
+  box-shadow: 0 3px 10px var(--focus);
+}
+#accent-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 330px;
+  margin-bottom: 22px;
+  padding: 0 4px;
+}
+#accent-options button {
+  width: 44px;
+  height: 44px;
+}
+#accent-options button .icon {
+  width: 18px;
+  height: 18px;
+}
+#appearance-panel .sheet-done {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px;
+  font-size: 14.5px;
+}
+
+/* 通用触控尺寸与可读性。 */
+.btn {
+  min-height: 44px;
+  padding: 9px 16px;
+  border-radius: 14px;
+  font-size: 13.5px;
+}
+.btn.small {
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.card-head .icon-btn {
+  margin: -4px -4px -4px 0;
+}
+.card-head .btn.icon-btn {
+  margin: 0;
+}
+.text-btn {
+  min-height: 40px;
+  padding: 0 3px;
+}
+.hero-node {
+  min-height: 44px;
+}
+#ov-profile.headline {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+input:not([type=checkbox]), textarea, select {
+  min-height: 46px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  font-size: 16px;
+}
+textarea {
+  min-height: 104px;
+  resize: none;
+}
+.search {
+  min-height: 46px;
+  padding-left: 13px;
+  border-radius: 14px;
+}
+.search input[type=search] {
+  min-height: 44px;
+  padding: 8px 12px 8px 0;
+  font-size: 16px;
+}
+select {
+  padding: 8px 6px 8px 13px;
+  border-right: 10px solid transparent;
+}
+.switch {
+  width: 48px;
+  height: 28px;
+  border-radius: 20px;
+}
+.switch::before {
+  left: 4px;
+  top: 4px;
+  width: 20px;
+  height: 20px;
+}
+.switch:checked::before {
+  transform: translateX(20px);
+}
+.toggle {
+  min-height: 62px;
+  padding: 12px 16px;
+  gap: 11px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.banner {
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: 13px;
+}
+#banner-close {
+  min-height: 36px;
+}
+.toast {
+  z-index: 95;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 13.5px;
+}
+.version-token {
+  white-space: nowrap;
+}
+.log, .yaml-view {
+  -webkit-overflow-scrolling: touch;
+}
+.node-list, .nodes, #member-items {
+  -webkit-overflow-scrolling: touch;
+}
+.nova-dialog {
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+dialog.nova-dialog[open] {
+  animation: android-sheet-up .22s cubic-bezier(.2, .8, .2, 1);
+}
+dialog .dialog-dismiss {
+  width: 42px;
+  height: 42px;
+  min-height: 42px;
+}
+.dialog-dismiss .icon {
+  width: 17px;
+  height: 17px;
+}
+.dialog-copy, .dialog-note, .dialog-info, .quota-field {
+  font-size: 13.5px;
+}
+.dialog-actions {
+  gap: 8px;
+  margin-top: 18px;
+}
+.dialog-actions button {
+  min-height: 46px;
+  border-radius: 18px;
+  font-size: 14px;
+}
+.facts dt, .facts dd {
+  overflow-wrap: anywhere;
+}
+
+/* 配置页：表单按钮全宽，配置操作等分满行。 */
+.form {
+  margin-top: 14px;
+  gap: 12px;
+}
+.form .btn {
+  align-self: stretch;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+  border-radius: 16px;
+}
+.form-grid > .card {
+  padding: 16px;
+}
+.stack {
+  margin-top: 14px;
+  gap: 10px;
+}
+.item {
+  padding: 14px;
+  gap: 11px;
+  border-radius: 17px;
+}
+.item .grow {
+  flex: 1 1 calc(100% - 54px);
+  min-width: 0;
+}
+.item .actions {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+  margin-top: 2px;
+}
+.item .actions .btn.small, .item .btn.small {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  font-size: 13px;
+}
+.item .meta, .provider-row .meta {
+  font-size: 12.5px;
+}
+.yaml-view {
+  font-size: 12px;
+  border-radius: 14px;
+}
+
+/* 节点页：搜索、排序、策略组与节点行均为 44px 以上触控目标。 */
+.node-panel {
+  padding: 15px;
+}
+.node-top {
+  gap: 12px 8px;
+}
+#group-new {
+  min-height: 42px;
+  padding: 7px 12px;
+  border-radius: 13px;
+  font-size: 13px;
+}
+.node-top .actions, .log-card .actions {
+  width: 100%;
+  gap: 8px;
+}
+.node-top .search, .log-card .search {
+  flex: 1 1 100%;
+}
+.node-top .actions select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#btn-test-all {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding-inline: 14px;
+}
+.group-tabs {
+  gap: 8px;
+  margin-top: 14px;
+  padding-bottom: 7px;
+}
+.group-tabs button {
+  min-height: 44px;
+  padding: 8px 15px;
+  border-radius: 22px;
+  font-size: 13.5px;
+}
+.group-tabs button span {
+  font-size: 12px;
+}
+.group-details {
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 17px;
+}
+.group-details .grow {
+  flex: 1 1 180px;
+}
+.group-details button {
+  min-height: 42px;
+  padding-inline: 13px;
+}
+.nodes {
+  gap: 9px;
+}
+.node {
+  min-height: 64px;
+  border-radius: 18px;
+}
+.node-main {
+  min-height: 62px;
+  padding: 11px 8px 11px 13px;
+  gap: 10px;
+  border-radius: 17px;
+}
+.node-name {
+  font-size: 14.5px;
+}
+.node-main .node-label small {
+  margin-top: 2px;
+  font-size: 12px;
+}
+.node-test {
+  min-width: 58px;
+  min-height: 44px;
+  margin-right: 8px;
+  padding: 6px 8px;
+  border-radius: 13px;
+  font-size: 12.5px;
+}
+.delay {
+  gap: 4px;
+  font-size: 12px;
+}
+.node-info {
+  margin: 10px 0 12px;
+}
+.node-info h3, .node-info .hint {
+  font-size: 12.5px;
+}
+
+/* 网络页：整行开关可点击，说明层级更清晰。 */
+.net-heading, .net-card {
+  padding: 16px;
+}
+.net-card {
+  gap: 12px;
+}
+.net-card .card-head {
+  min-height: 42px;
+}
+.net-switch-row {
+  min-height: 44px;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.net-card p.hint {
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.net-detail {
+  padding: 12px 14px;
+  border-radius: 15px;
+  font-size: 13.5px;
+}
+.net-detail b {
+  text-align: right;
+}
+.notices .chip {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* 日志页：卡片占满剩余视口，仅日志内容区滚动，底部操作始终可见。 */
+#tab-logs .log-card {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 142px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  min-height: 300px;
+  padding: 14px;
+  overflow: hidden;
+}
+#tab-logs .log-card .card-head {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+#tab-logs .log-card .actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  width: 100%;
+}
+#tab-logs .log-card .search {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+#tab-logs .log-card .actions select {
+  width: 100%;
+  min-width: 0;
+}
+#tab-logs #btn-log-pause {
+  min-height: 46px;
+  padding: 8px 12px;
+}
+#tab-logs #btn-logs-refresh {
+  width: 46px;
+  height: 46px;
+}
+#tab-logs .log {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  margin-top: 10px;
+  padding: 5px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+#tab-logs .log-line {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px;
+}
+#tab-logs .log-level {
+  width: 44px;
+  margin-top: 1px;
+  padding: 3px 2px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+#tab-logs .log-foot {
+  flex: none;
+  min-height: 38px;
+  margin-top: 8px;
+}
+#tab-logs .log-foot .hint {
+  font-size: 12px;
+}
+#tab-logs #btn-log-bottom {
+  min-height: 40px;
+  font-size: 13px;
+}
+
+@media (min-width: 601px) {
+  #tab-logs .log-card .actions {
+    grid-template-columns: minmax(0, 1fr) 168px auto auto;
+  }
+  #tab-logs .log-card .search {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .dashboard > .toggle,
+  .dashboard > .profile-metric {
+    grid-column: 1 / -1;
+  }
+  .dashboard > .toggle {
+    display: flex;
+  }
+  .profile-metric {
+    min-height: 0;
+  }
+}
 
 @media (max-width: 600px) {
-  .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hero.wide, .strip.wide { grid-column: 1 / -1; }
-  .strip.wide { flex-wrap: wrap; }
-  .strip.wide .seg { flex: 1 1 100%; }
-  .top-actions .btn.icon-btn { width: 36px; height: 36px; }
-  #btn-appearance { padding-inline: 10px; }
-  .form input, .form textarea, .net-card input, .search input, .quota-field input, .editor-field input {
-    font-size: 15px;
+  .dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .item .actions .btn.small { min-height: 36px; padding-inline: 11px; }
-  .dialog-actions .btn { min-height: 42px; }
-  .editor-modes button, .group-tabs button { min-height: 38px; }
-  .node { min-height: 58px; }
-  .node-main { min-height: 54px; }
-  .facts dt, .facts dd { overflow-wrap: anywhere; }
+  .dashboard > .hero,
+  .dashboard > .strip,
+  .dashboard > .toggle,
+  .dashboard > .profile-metric {
+    grid-column: 1 / -1;
+  }
+  .hero {
+    min-height: 166px;
+    padding: 17px 16px;
+    gap: 4px;
+  }
+  .hero h2, .metric h2, .speed h2 {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .hero .avatar {
+    width: 34px;
+    height: 34px;
+  }
+  .hero-node {
+    gap: 8px;
+    margin: 11px 0 5px;
+  }
+  #active-name {
+    font-size: 21px;
+  }
+  .hero-chain {
+    font-size: 12.5px;
+  }
+  .hero-foot {
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .hero-foot .text-btn, .uptime {
+    font-size: 12.5px;
+  }
+  .hero-foot .text-btn {
+    min-height: 40px;
+  }
+  .power-area {
+    width: clamp(74px, 18vw, 92px);
+    margin-right: 1.4%;
+  }
+  .speed {
+    min-height: 142px;
+    padding: 14px;
+  }
+  .speed .card-head h2 {
+    font-size: 13px;
+  }
+  .speed .rate strong {
+    font-size: 28px;
+  }
+  .speed .rate span, .speed .total {
+    font-size: 12.5px;
+  }
+  .speed .spark {
+    height: 26%;
+  }
+  .strip {
+    min-height: 58px;
+    padding: 8px 10px 8px 16px;
+    border-radius: 20px;
+  }
+  .strip.wide {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 10px 10px 16px;
+  }
+  .strip.wide h2 {
+    padding-left: 0;
+  }
+  .strip.wide .seg {
+    flex: 1 1 100%;
+  }
+  .seg button {
+    height: 44px;
+    border-radius: 14px;
+    font-size: 13px;
+  }
+  .seg button:first-child {
+    border-radius: 18px 14px 14px 18px;
+  }
+  .seg button:last-child {
+    border-radius: 14px 18px 18px 14px;
+  }
+  .seg button.on {
+    border-radius: 18px;
+  }
+  .dashboard > .toggle {
+    display: flex;
+    min-height: 64px;
+    padding: 12px 16px;
+    gap: 11px;
+  }
+  .dashboard > .toggle .medallion {
+    display: grid;
+    width: 38px;
+    height: 38px;
+  }
+  .toggle-label b {
+    font-size: 14px;
+  }
+  .toggle-label small {
+    font-size: 12px;
+  }
+  .profile-metric {
+    min-height: 0;
+    padding: 15px;
+  }
+  .profile-metric .plan-name {
+    margin-top: 10px;
+  }
+  .profile-metric .plan-name .headline {
+    font-size: 18px;
+  }
+  .profile-metric .meta {
+    font-size: 12.5px;
+  }
+  .profile-metric .plan-values {
+    font-size: 12.5px;
+  }
+  .profile-metric #ov-plan {
+    font-size: 13px;
+  }
+  .profile-metric #ov-expiry {
+    font-size: 12px;
+  }
+  .dashboard > .metric:not(.profile-metric) {
+    min-height: 148px;
+    padding: 14px;
+  }
+  .metric .meta {
+    margin-bottom: 7px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .metric-foot {
+    font-size: 12px;
+  }
+  .headline {
+    font-size: 17px;
+  }
+  .headline small {
+    font-size: 12px;
+  }
+  #ov-version {
+    margin-top: 9px;
+    font-size: 14.5px;
+    line-height: 1.35;
+    letter-spacing: -.2px;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .ports, .legend {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .ports span {
+    padding: 0;
+    background: transparent;
+  }
+  .outlets th, .outlets td {
+    padding: 9px 4px;
+    font-size: 12px;
+  }
+  .pill {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .chip {
+    font-size: 12px;
+  }
+  .hint, small, .meta {
+    font-size: 12.5px;
+  }
+  .facts {
+    gap: 9px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 600px) {
+  .nova-dialog {
+    position: fixed;
+    inset: auto 0 0 0;
+    width: 100% !important;
+    max-width: 100%;
+    max-height: 92dvh;
+    margin: 0;
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -18px 60px rgb(5 8 25 / 30%);
+  }
+  .nova-dialog.group-editor {
+    max-height: 92dvh;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    overflow: hidden;
+  }
+  .group-editor .dialog-top {
+    padding: 18px 20px 0;
+  }
+  .group-editor h2 {
+    font-size: 19px;
+  }
+  .editor-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 8px 20px 12px;
+  }
+  .editor-field {
+    margin: 12px 0;
+    font-size: 13.5px;
+  }
+  .editor-field input[type="text"] {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .editor-modes button {
+    min-height: 44px;
+    font-size: 13.5px;
+  }
+  #region-options {
+    max-height: 104px;
+    gap: 7px;
+    margin-top: 10px;
+  }
+  #region-options button {
+    min-height: 40px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  .editor-filter {
+    gap: 8px;
+    margin: 12px 0 8px;
+  }
+  .editor-filter .search {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .editor-filter .search input[type="search"] {
+    font-size: 16px;
+  }
+  #member-count, #member-all {
+    font-size: 12.5px;
+  }
+  #member-all {
+    min-height: 40px;
+    padding-inline: 6px;
+  }
+  #member-items {
+    max-height: clamp(110px, 18dvh, 180px);
+    border-radius: 15px;
+  }
+  .editor-member {
+    min-height: 48px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+  }
+  .editor-member small {
+    font-size: 12px;
+  }
+  .editor-member input {
+    width: 20px;
+    height: 20px;
+  }
+  .editor-retest {
+    padding: 11px 20px 12px;
+    font-size: 13.5px;
+  }
+  .group-editor .dialog-actions {
+    gap: 8px;
+    margin: 0;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .group-editor .dialog-actions button {
+    min-height: 46px;
+    padding-inline: 10px;
+    border-radius: 18px;
+    font-size: 13.5px;
+  }
+  #group-delete {
+    min-width: 58px;
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .speed .card-head small {
+    display: none;
+  }
+}
+
+@media (max-width: 365px) {
+  :root {
+    --android-gutter-left: max(12px, env(safe-area-inset-left, 0px));
+    --android-gutter-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  .brand {
+    gap: 7px;
+  }
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .brand h1 {
+    font-size: 17px;
+  }
+  #pill {
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+  .top-actions {
+    gap: 6px;
+  }
+  .top-actions .btn.icon-btn, #btn-appearance {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+  .seg .icon, .hero .meter {
+    display: inline-flex;
+  }
+  .hero {
+    padding: 14px;
+  }
+  .metric-foot, .metric .meta {
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 340px) {
+  .brand h1 {
+    font-size: 16px;
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .top {
+    gap: 4px;
+  }
+  .top-actions {
+    gap: 4px;
+  }
 }

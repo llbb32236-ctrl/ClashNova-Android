@@ -9,12 +9,21 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.2-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.2-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.2-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.2-debug/ClashNova-Android-1.0.2-debug.apk)（77.7 MB，debug 签名）
-- SHA-256：`97705c43f1c87e36289dcd43f092d59e4912b97fbe83d665d902d5fd19d1f447`
+- 发布页：[Releases · v1.0.3-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.3-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.3-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.3-debug/ClashNova-Android-1.0.3-debug.apk)（77.7 MB，debug 签名）
+- SHA-256：`98db635cb0373ea0568cac1e401021cd367436f88a65d2d0a5eff23d2e8a9097`
 
 ### 更新记录
 
+- `v1.0.3`（versionCode 4）：Android 手机界面改版。
+  - 导航栏从顶部迁移为固定底部导航（5 个 Tab 等分、图标在上文字在下、选中态胶囊高亮），顶栏压缩为 58px 紧凑 App Bar，外观入口改为圆形图标按钮。
+  - 外观面板改为底部弹层（遮罩 + 拖动条 + 主题模式 / 主题色 / 完成按钮），关闭时解锁页面滚动；`Escape` / 返回键 / 点遮罩均可关闭。
+  - 全页面手机布局修正：概览 hero 卡与各信息卡按屏宽重排、修复 VPN 卡片空白与核心版本号截断；配置页主按钮全宽；节点页搜索/排序/测速与节点行放大到 44px+ 触控目标；网络页开关整行可点、「仅本机应用」改为「本应用直连」；日志页改为视口内固定卡片、日志区独立滚动，筛选与操作栏始终可见。
+  - 手机宽度下所有弹窗（策略组编辑器、更新弹窗等）改为底部弹层，编辑器选项 44px、内部编辑区可滚动，并移除策略组名称输入框的 `autofocus`（避免一打开就弹键盘）。
+  - 系统栏（状态栏、导航栏、WebView 背景）随网页主题与深浅模式实时同步（`NovaSystem.setBars` JS bridge + `values-night` 夜间主题），`viewport-fit=cover` + 安全区适配刘海屏 / 手势条。
+  - Android 返回键分层处理：先关闭已打开弹窗 / 外观弹层，再返回概览页，最后才退到后台。
+  - 适配 320px 小屏、360×640、393×852 与平板宽度；输入框 16px 防聚焦缩放，禁用 textarea 拖拽。
+  - 已通过移动视口（393×852 / 360×640）自动化布局审计与交互断言，横向溢出为 0、底栏固定且内容不被遮挡、触控目标无过小项；开发机无真机 / 模拟器，界面改版待真机确认。
 - `v1.0.2`（versionCode 3）：修复「核心未启用 VPN 接管」。
   - 改用自编译的 mihomo v1.19.33 Android 核心（`v1.19.33-nova`）。官方非 CMFA 的 Android 二进制创建 TUN 时会读取 `/data/system/packages.xml` 生成分应用规则，普通应用无权访问，导致 TUN 创建失败并被 mihomo 关闭（`tun.enable=false`）。补丁在读取失败时记录警告并跳过包规则，路由由 `VpnService` 接管。
   - VPN DNS 服务器从网关地址 `172.19.0.1` 改为同网段门户地址 `172.19.0.2`（IPv6 为 `fdfe:dcba:9876::2`，并添加 `/32`、`/128` 路由）。网关地址会被内核本地路由消化，原设置会让 DNS 查询进不了 tun。
@@ -25,11 +34,12 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（约 77.7 MB，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 4` / `v1.0.3`，77,742,004 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
 - 真机反馈：`v1.0.0` 复现 `yaml: found unknown escape character`，已在 `v1.0.1` 修复；`v1.0.1` 复现「核心未启用 VPN 接管」，已在 `v1.0.2` 修复（自编译核心 + DNS 修正）。
-- **`v1.0.2` 尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），VPN 建立与实际代理转发需要安装后确认。
+- `v1.0.3` 为界面改版，核心与 VPN 逻辑同 `v1.0.2`；底部导航、顶部栏、底部弹层、各页布局、系统栏同步与返回键已通过 393×852 / 360×640 移动视口模拟与交互脚本验证，并重新编译 APK。
+- **`v1.0.3`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），VPN 建立、实际代理转发与系统栏真机观感需要安装后确认。
 
 ## 与桌面版对照
 
@@ -57,7 +67,7 @@ D:\ClashNova-Android
 │     ├─ AndroidManifest.xml
 │     ├─ java/.../clashnova
 │     │  ├─ NovaApp.java               Application，持有 NovaController 单例
-│     │  ├─ MainActivity.java          WebView 外壳 + VPN 授权回调
+│     │  ├─ MainActivity.java          WebView 外壳 + VPN 授权回调 + 系统栏 JS bridge
 │     │  ├─ LocalServer.java           仅监听 127.0.0.1 的页面 / RPC 服务
 │     │  ├─ NovaController.java        配置、核心生命周期、RPC 分发（对应 app.mjs / host.mjs）
 │     │  ├─ NovaService.java           VpnService + 前台通知 + tun 建立
@@ -65,7 +75,7 @@ D:\ClashNova-Android
 │     ├─ jniLibs/{arm64-v8a,armeabi-v7a,x86_64}/libmihomo.so   自编译 mihomo v1.19.33-nova（补丁见 patches/）
 │     ├─ assets/data/{GeoSite.dat,geoip.metadb}
 │     ├─ assets/page/*                 复用桌版界面资源 + android.css
-│     └─ res/*                         strings / styles / 图标 / 通知图标 / backup_rules
+│     └─ res/*                         strings / styles / values-night 夜间主题 / 图标 / 通知图标 / backup_rules
 ├─ patches/mihomo-v1.19.33-android-skip-package-rules.patch   核心补丁（跳过 Android 包规则读取失败）
 ├─ gradle/wrapper/*                    Gradle 8.2.1 wrapper
 ├─ build.gradle / settings.gradle / gradle.properties
@@ -155,7 +165,7 @@ adb logcat -s NovaController NovaService NovaHttp NovaWeb
 - 桌面版功能里系统代理、局域网共享、应用内更新在 Android 上不可用，已在界面隐藏或返回明确提示。
 - 首次启动在 Android 13+ 会请求通知权限（用于显示 VPN 状态通知）。
 - 三种 ABI 的 `libmihomo.so` 全部打在一个 APK 里所以体积较大，如需可分 ABI 拆包。
-- 端到端代理转发尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的修复待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- 端到端代理转发与 `v1.0.3` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与 `v1.0.3` 的界面改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
 
 ## 依赖与许可
 
