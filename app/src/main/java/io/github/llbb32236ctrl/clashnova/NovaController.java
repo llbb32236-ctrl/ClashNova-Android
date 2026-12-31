@@ -56,7 +56,7 @@ import java.util.concurrent.TimeoutException;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.0";
+    public static final String VERSION = "1.0.1";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -734,7 +734,10 @@ public class NovaController {
         Map<String, Object> base = YamlConfig.buildMihomoConfig(parsed.data, nextMode, mixed, control, secret(), trustedOrigins);
         JSONObject runtime = prepareRuntime(base, profile, profile.optJSONArray("customGroups"), tunFd);
         ruleTarget = ruleTargetOf(runtime);
-        final String payload = runtime.toString();
+        // 注意：不能用 org.json 的 toString()。Android 的 JSONStringer 会把 "/" 写成 "\/",
+        // 而 mihomo 使用的 go-yaml v3 不接受 "/" 转义，会报 yaml: found unknown escape character。
+        // Json.stringify 只转义 JSON/YAML 都支持的字符，且保持 "/" 原样。
+        final String payload = Json.stringify(runtime);
         writePrivate(configFile, payload);
         log("starting core mixed=" + mixed + " controller=" + control);
         final Process process;
@@ -1586,7 +1589,7 @@ public class NovaController {
 
     private void installGroups(JSONObject runtime, JSONObject selection, String required) throws Exception {
         JSONObject body = new JSONObject();
-        body.put("payload", runtime.toString());
+        body.put("payload", Json.stringify(runtime));
         MihomoApi.request(controllerPort, secret(), "PUT", "/configs", body, 20000);
         if (!ready) throw new NovaError("核心已停止");
         String target = ruleTargetOf(runtime);
@@ -1603,7 +1606,7 @@ public class NovaController {
                 if (group.equals(required) || (error.status != 400 && error.status != 404)) throw error;
             }
         }
-        writePrivate(configFile, runtime.toString());
+        writePrivate(configFile, Json.stringify(runtime));
     }
 
     // ── 网络开关（Android 版只有 VPN） ──────────────────────────────────────

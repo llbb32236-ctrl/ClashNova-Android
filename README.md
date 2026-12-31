@@ -9,9 +9,14 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.0-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.0-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.0-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.0-debug/ClashNova-Android-1.0.0-debug.apk)（77 MB，debug 签名）
-- SHA-256：`28cc0f86c03a1b2013f86c98fe32202f497aa2a589756d45b4d60e6f47f923ed`
+- 发布页：[Releases · v1.0.1-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.1-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.1-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.1-debug/ClashNova-Android-1.0.1-debug.apk)（77 MB，debug 签名）
+- SHA-256：`99c970084cf6bb975cb524da722d729e7fd606ce886ac0cffff0f39bfdd04aa0`
+
+### 更新记录
+
+- `v1.0.1`（versionCode 2）：修复 Android `org.json.toString()` 把 `/` 转义为 `\/`、导致 mihomo 的 YAML 解析器报 `yaml: found unknown escape character` 并退出（code=1）的问题；运行配置与 `/configs` 热重载载荷改用 `Json.stringify` 序列化。
+- `v1.0.0`：首个测试版，存在上述启动问题，请勿使用。
 
 ## 当前状态
 
