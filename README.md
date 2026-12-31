@@ -9,12 +9,17 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.7-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.7-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.7-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.7-debug/ClashNova-Android-1.0.7-debug.apk)（77.8 MB，debug 签名）
-- SHA-256：`1dd2a93a75126ff4f0c37bcc6bc781f575154869ca294932a71d6db412ba2369`
+- 发布页：[Releases · v1.0.8-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.8-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.8-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.8-debug/ClashNova-Android-1.0.8-debug.apk)（77.8 MB，debug 签名）
+- SHA-256：`6e4d67cac18dac27e6eefd192f023614bbe3500df8e135fbf20a27c7758831cc`
 
 ### 更新记录
 
+- `v1.0.8`（versionCode 9）：进一步修复 DIRECT 域名解析 `dns resolve failed: couldn't find ip`。
+  - 现象：`app-poi-cn.heytapmobi.com`、`dcc-recsys-cn.heytapmobi.com` 等命中 `DomainKeyword/-cn` 的 DIRECT 域名仍偶尔解析失败；`nlp-restapi.amap.com` 则是解析成功但 TCP 连接超时（`dial tcp 111.208.52.x:443: i/o timeout`），属于 CDN 节点可达性问题。
+  - 原因：`v1.0.7` 默认的 `223.5.5.5`、`119.29.29.29` 仍是明文 UDP 53，可能被网络劫持；同时订阅自带的 DNS（如 `https://doh.pub/dns-query`）对个别域名会返回 NOERROR 但没有 A 记录，mihomo 批量解析时会把先到的空答案当作最终结果，导致 `couldn't find ip`。
+  - 修复：默认 `nameserver` 改为 IP 直连的加密阿里 DNS DoH：`https://223.5.5.5/dns-query`、`https://223.6.6.6/dns-query`；`default-nameserver` 改为 `223.5.5.5`、`223.6.6.6`。当订阅未配置 `direct-nameserver`（或仅含 IPv6 / `system`）时，自动设置 `direct-nameserver` 为上述 AliDNS DoH，使 DIRECT 出站解析不再受订阅 DNS 空答案或 UDP 53 劫持影响；用户自定义的 IPv4 `direct-nameserver` 仍保留。
+  - 验证：JVM 配置检查 48 项 + 更新逻辑 23 项通过；用 App 实际生成的运行配置（保留 `nameserver: ["https://doh.pub/dns-query"]`）启动 mihomo v1.19.33，实测两个 HeyTap 域名均由 `223.5.5.5` / `223.6.6.6` DoH 解析成功并 DIRECT 连接（`dcc` HTTP 200、`app-poi` HTTP 404）；`assembleDebug` 构建通过。
 - `v1.0.7`（versionCode 8）：修复 DIRECT 域名解析 `dns resolve failed: couldn't find ip`。
   - 现象与原因：形如 `[TCP] dial DIRECT (match DomainKeyword/-cn) ... --> dcc-recsys-cn.heytapmobi.com:443 error: dns resolve failed: couldn't find ip` 的日志，表示规则正确命中直连，但 mihomo 没拿到该域名的 IPv4 地址；该域名本身有正常 A 记录（`36.110.185.113`、`106.3.16.105`）。`v1.0.6` 关闭 IPv6 后只查 A 记录，而自编译核心未启用 CMFA 的 `UpdateSystemDNS` 补丁，`nameserver: ["system"]` 在 Android 上会读取不存在的 `/etc/resolv.conf`，随后退回 `114.114.114.114 + 8.8.8.8`；8.8.8.8 在国内网络常被劫持或返回空结果，与 114 抢答时 mihomo 可能拿到空答案并报 `couldn't find ip`。
   - 修复：`applyTunDns` 不再生成或保留 `system`。默认 `nameserver` 与 `default-nameserver` 改为显式 `223.5.5.5`、`119.29.29.29`；配置中 `nameserver` / `default-nameserver` / `fallback` / `proxy-server-nameserver` / `direct-nameserver` 以及 `nameserver-policy` / `proxy-server-nameserver-policy` 里的 `system` 统一替换为这两个 IPv4 DNS；过滤 IPv6 字面地址后为空的 `nameserver` / `default-nameserver` 回退默认 DNS，其它列表为空则删除该键；支持 YAML 标量写法、去重，并保留用户自定义的 IPv4 DNS 与内网 DNS。
@@ -55,7 +60,7 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 8` / `v1.0.7`，77,761,592 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 9` / `v1.0.8`，77,761,760 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - APK 内 `assets/page/android.css`、`assets/page/ui.html`、`assets/page/update.js` 与 `assets/page/app.js` 的 SHA-256 与仓库源文件一致；AndroidManifest 已核对包含 `REQUEST_INSTALL_PACKAGES` 权限与 `UpdateProvider`（`exported=false`、`grantUriPermissions=true`）。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
@@ -65,7 +70,8 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 - `v1.0.5` 已将节点页改为 3 列卡片，并修复核心停止时 VPN 开关无法点击启动的问题；模拟环境验证通过：393 / 360 / 350 / 341 / 320 / 768 与横屏 852×393 均无横向溢出、无小于 40px 控件、卡片内容不重叠；自建策略组、深色主题、VPN 停止后从概览 / 网络页重新开启、无配置时禁用逻辑均已断言通过。
 - `v1.0.6` 新增底层 IPv6 能力探测与 IPv4-only 回退、应用内检查更新（GitHub Releases → 下载 APK → 校验 → 系统安装器）；JVM 逻辑检查 45 项与更新弹窗模拟断言通过，`update.mjs` 覆盖 393 / 360 / 320 顶栏无溢出与更新弹窗全状态。
 - `v1.0.7` 修复 DIRECT 域名解析 `couldn't find ip`（`system` 解析器改为显式 `223.5.5.5` / `119.29.29.29`，含所有 DNS 列表与策略）；JVM 配置检查 42 项 + 更新逻辑 23 项通过，mihomo v1.19.33 实测该域名解析与 DIRECT 200，UI 回归脚本（`update.mjs` / `final-verify.mjs` / `vpn-switch.mjs`）通过。
-- **`v1.0.7`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），系统 VPN 授权弹窗、实际代理转发与 IPv6 / DNS 修复、应用内下载与系统安装器的真机行为需要安装后确认。
+- `v1.0.8` 将默认 DNS 升级为阿里 DNS DoH（`223.5.5.5` / `223.6.6.6`），并为 DIRECT 出站默认配置同源 `direct-nameserver`；JVM 配置检查 48 项 + 更新逻辑 23 项通过，使用 App 实际生成的运行配置启动 mihomo v1.19.33 实测 `app-poi-cn.heytapmobi.com` / `dcc-recsys-cn.heytapmobi.com` 均解析并 DIRECT 连接成功。
+- **`v1.0.8`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），系统 VPN 授权弹窗、实际代理转发与 IPv6 / DNS 修复、应用内下载与系统安装器的真机行为需要安装后确认。
 
 ## 与桌面版对照
 
@@ -119,7 +125,7 @@ D:\ClashNova-Android
 2. `MainActivity` 启动 `LocalServer`（`ServerSocket(0, …, 127.0.0.1)`），WebView 加载首页。`ui.html` 里的 `%%PC_SESSION%%` 被替换为 48 位十六进制随机 token，页面所有 `POST /api/state`、`POST /api/cmd` 都必须带 `X-PC-Token`，响应带严格 CSP。
 3. 点击连接（`core.start` / `desktop.tun`）→ `VpnService.prepare()` 申请授权（结果经 `MainActivity.onActivityResult` 回传）→ 启动 `NovaService` 前台服务（`foregroundServiceType="specialUse"`，通知带「断开 VPN」动作）。
 4. `establish()` 先由 `VpnIpv6` 探测活跃底层网络（跳过 VPN 自身）是否具备全局 IPv6 地址和 IPv6 默认路由。`VpnService.Builder` 总是配置 `172.19.0.1/30`、路由 `0.0.0.0/0`、DNS 门户 `172.19.0.2` 与 `/32` 路由；仅在 IPv6 可用时追加 `fdfe:dcba:9876::1/126`、路由 `::/0`、DNS `fdfe:dcba:9876::2` 与 `/128` 路由。MTU 9000，并 `addDisallowedApplication(本应用)` 让核心自身的出站流量绕过 tun，避免回环。IPv6 建隧道失败会自动回退为 IPv4-only。
-5. `establish()` 得到 `ParcelFileDescriptor` 后，控制器写入运行配置 `tun: { enable: true, stack: "gvisor", file-descriptor: 2, auto-route: false, auto-detect-interface: false, mtu: 9000, dns-hijack: ["any:53", "tcp://any:53"] }`：IPv6 可用时带 `inet6-address: ["fdfe:dcba:9876::1/126"]` 与 IPv6 DNS；IPv4-only 时写顶层 `ipv6: false`、`dns.ipv6: false`、移除 `fake-ip-range6` 并过滤所有 IPv6 DNS 字面地址。随后按桌版 TUN 语义合并 `dns`（`enable: true`，缺省 `enhanced-mode: fake-ip` / `fake-ip-range: 198.18.0.1/16`），并把缺省或配置里的 `system` 解析器统一替换为显式 IPv4 DNS `223.5.5.5` / `119.29.29.29`（非 CMFA 核心的 `system` 在 Android 上会退回包含 8.8.8.8 的默认列表），去掉 `listen`，再以 `libmihomo.so -d filesDir/data -f runtime/config.json` 启动核心子进程。
+5. `establish()` 得到 `ParcelFileDescriptor` 后，控制器写入运行配置 `tun: { enable: true, stack: "gvisor", file-descriptor: 2, auto-route: false, auto-detect-interface: false, mtu: 9000, dns-hijack: ["any:53", "tcp://any:53"] }`：IPv6 可用时带 `inet6-address: ["fdfe:dcba:9876::1/126"]` 与 IPv6 DNS；IPv4-only 时写顶层 `ipv6: false`、`dns.ipv6: false`、移除 `fake-ip-range6` 并过滤所有 IPv6 DNS 字面地址。随后按桌版 TUN 语义合并 `dns`（`enable: true`，缺省 `enhanced-mode: fake-ip` / `fake-ip-range: 198.18.0.1/16`），把缺省或配置里的 `system` 解析器替换为 IP 直连的阿里 DNS DoH（`https://223.5.5.5/dns-query` / `https://223.6.6.6/dns-query`），`default-nameserver` 使用 `223.5.5.5` / `223.6.6.6`，并为 DIRECT 出站缺省配置同源 `direct-nameserver`（用户自定义 IPv4 `direct-nameserver` 时保留原值），去掉 `listen`，再以 `libmihomo.so -d filesDir/data -f runtime/config.json` 启动核心子进程。
 6. 由于 Android 的 `ProcessBuilder` 只能让子进程继承 0/1/2 号描述符，启动前会把父进程 stderr `Os.dup` 备份，再把 tun fd `Os.dup2(..., 2)`，以 `redirectError(INHERIT)` 启动后立刻恢复父进程 stderr；所以配置里的 `file-descriptor` 固定是 **2**（`CHILD_TUN_FD`），而不是父进程里的原始 fd 编号。
 7. 核心 stdout 由 `pumpCoreOutput` 收集到内存环形日志（500 行）与 `core.log`；就绪后通过随机 controller 端口的 mihomo REST API 轮询版本与 `tun.enable`（最长 15 秒，因为控制 API 先于 TUN 创建开始监听），失败时把核心 `error`/`fatal` 行附在错误里；成功后再回放保存的节点选择。
 8. 停止 / 核心异常退出 / 系统或其他 VPN 收回权限（`onRevoke`）都会销毁核心进程、关闭 VPN、移除前台通知并更新状态。
@@ -195,7 +201,8 @@ adb logcat -s NovaController NovaService NovaHttp NovaWeb
 - 桌面版功能里系统代理、局域网共享在 Android 上不可用，已在界面隐藏或返回明确提示；应用内更新自 `v1.0.6` 起支持，但 `v1.0.5` 及更早版本需要手动安装一次 `v1.0.6`（或直接安装 `v1.0.7`）后才能使用应用内更新。
 - 首次启动在 Android 13+ 会请求通知权限（用于显示 VPN 状态通知）。
 - 三种 ABI 的 `libmihomo.so` 全部打在一个 APK 里所以体积较大，如需可分 ABI 拆包。
-- 端到端代理转发、IPv6 / DNS 回退、应用内更新的系统安装器流程与 `v1.0.3`-`v1.0.7` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与后续界面 / 开关改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- 端到端代理转发、IPv6 / DNS 回退、应用内更新的系统安装器流程与 `v1.0.3`-`v1.0.8` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与后续界面 / 开关改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- `v1.0.8` 默认的 `direct-nameserver` 不跟随订阅的 `nameserver-policy`；如果依赖 `nameserver-policy` 解析内网域名，可在订阅 `dns` 中设置 `direct-nameserver-follow-policy: true` 或自定义 `direct-nameserver`。
 
 ## 依赖与许可
 

@@ -58,7 +58,7 @@ import java.util.regex.Pattern;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.7";
+    public static final String VERSION = "1.0.8";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -623,14 +623,29 @@ public class NovaController {
      * 自编译核心未启用 CMFA 的 UpdateSystemDNS 补丁：Android 上 "system" 解析器会读取
      * 不存在的 /etc/resolv.conf，随后退回 114.114.114.114 + 8.8.8.8。8.8.8.8 在国内网络
      * 常被劫持或返回空结果，与 114 抢答时会让 DIRECT 域名解析随机报 couldn't find ip。
-     * 因此统一改用显式的国内 IPv4 公共 DNS。
+     * 另外普通 UDP 53 也可能被网络劫持，而部分公共 DNS（如 doh.pub）对个别域名会返回
+     * 空答案；批量解析时只要有一个空答案先返回，mihomo 就会把它当作最终结果。
+     * 因此改用 IP 直连的阿里 DNS DoH（走 443/TLS，无需 bootstrap，两个地址同源一致）。
      */
-    private static final String[] ANDROID_DEFAULT_DNS = {"223.5.5.5", "119.29.29.29"};
+    private static final String[] ANDROID_DEFAULT_DNS = {
+            "https://223.5.5.5/dns-query", "https://223.6.6.6/dns-query"
+    };
+
+    /** default-nameserver 只用于解析 DoH/DoT 主机名，mihomo 要求纯 IP。 */
+    private static final String[] ANDROID_BOOTSTRAP_DNS = {"223.5.5.5", "223.6.6.6"};
+
+    private static JSONArray dnsArray(String[] servers) {
+        JSONArray array = new JSONArray();
+        for (String server : servers) array.put(server);
+        return array;
+    }
 
     private static JSONArray defaultDnsServers() {
-        JSONArray servers = new JSONArray();
-        for (String server : ANDROID_DEFAULT_DNS) servers.put(server);
-        return servers;
+        return dnsArray(ANDROID_DEFAULT_DNS);
+    }
+
+    private static JSONArray bootstrapDnsServers() {
+        return dnsArray(ANDROID_BOOTSTRAP_DNS);
     }
 
     private static void addUniqueDns(JSONArray array, Object value) {
@@ -641,12 +656,12 @@ public class NovaController {
         array.put(value);
     }
 
-    private static void addSanitizedDnsServer(JSONArray result, String raw, boolean ipv6) {
+    private static void addSanitizedDnsServer(JSONArray result, String raw, boolean ipv6, String[] systemReplacement) {
         if (raw == null) return;
         String value = raw.trim();
         if (value.isEmpty()) return;
         if ("system".equalsIgnoreCase(value)) {
-            for (String server : ANDROID_DEFAULT_DNS) addUniqueDns(result, server);
+            for (String server : systemReplacement) addUniqueDns(result, server);
             return;
         }
         if (!ipv6 && isIpv6Server(value)) return;
@@ -658,14 +673,14 @@ public class NovaController {
      * 把在 Android 核心上不可用的 system 替换为显式 IPv4 DNS，并兼容 YAML 标量写法。
      * 返回 null 表示原值不是字符串/数组，保持原样。
      */
-    private static JSONArray sanitizeDnsServers(Object raw, boolean ipv6) {
+    private static JSONArray sanitizeDnsServers(Object raw, boolean ipv6, String[] systemReplacement) {
         JSONArray result = new JSONArray();
         if (raw instanceof JSONArray) {
             JSONArray list = (JSONArray) raw;
             for (int i = 0; i < list.length(); i++) {
                 Object item = list.opt(i);
                 if (item instanceof String) {
-                    addSanitizedDnsServer(result, (String) item, ipv6);
+                    addSanitizedDnsServer(result, (String) item, ipv6, systemReplacement);
                 } else {
                     addUniqueDns(result, item);
                 }
@@ -673,7 +688,7 @@ public class NovaController {
             return result;
         }
         if (raw instanceof String) {
-            addSanitizedDnsServer(result, (String) raw, ipv6);
+            addSanitizedDnsServer(result, (String) raw, ipv6, systemReplacement);
             return result;
         }
         return null;
@@ -685,7 +700,7 @@ public class NovaController {
         List<String> remove = new ArrayList<>();
         for (Iterator<String> it = policy.keys(); it.hasNext(); ) {
             String domain = it.next();
-            JSONArray cleaned = sanitizeDnsServers(policy.opt(domain), ipv6);
+            JSONArray cleaned = sanitizeDnsServers(policy.opt(domain), ipv6, ANDROID_DEFAULT_DNS);
             if (cleaned == null) continue;
             if (cleaned.length() == 0) {
                 remove.add(domain);
@@ -700,7 +715,8 @@ public class NovaController {
      * VPN 模式下对齐桌版 app/desktop/network.mjs 的 createNetworkConfig：
      * 强制开启 mihomo DNS 并默认使用 fake-ip，避免订阅未配置 dns 时 TUN 接管后无法解析域名。
      * 底层网络没有可用 IPv6 时关闭 mihomo 的 IPv6 解析并剔除 IPv6 DNS 服务器；
-     * 所有 system 解析器都替换为显式 IPv4 DNS，避免 Android 上退回不可靠的 8.8.8.8。
+     * 所有 system 解析器都替换为阿里 DNS DoH，并给 DIRECT 出站单独配置 direct-nameserver，
+     * 避免订阅 DNS 返回空答案、UDP 53 被劫持或 Android 上退回不可靠的 8.8.8.8。
      */
     private void applyTunDns(JSONObject runtime, boolean ipv6) {
         try {
@@ -721,11 +737,15 @@ public class NovaController {
             }
             for (String key : DNS_SERVER_KEYS) {
                 if (!dns.has(key)) continue;
-                JSONArray cleaned = sanitizeDnsServers(dns.opt(key), ipv6);
+                boolean bootstrap = "default-nameserver".equals(key);
+                String[] replacement = bootstrap ? ANDROID_BOOTSTRAP_DNS : ANDROID_DEFAULT_DNS;
+                JSONArray cleaned = sanitizeDnsServers(dns.opt(key), ipv6, replacement);
                 if (cleaned == null) continue;
                 if (cleaned.length() > 0) {
                     dns.put(key, cleaned);
-                } else if ("nameserver".equals(key) || "default-nameserver".equals(key)) {
+                } else if (bootstrap) {
+                    dns.put(key, bootstrapDnsServers());
+                } else if ("nameserver".equals(key)) {
                     dns.put(key, defaultDnsServers());
                 } else {
                     dns.remove(key);
@@ -735,7 +755,8 @@ public class NovaController {
                 sanitizeDnsPolicy(dns, key, ipv6);
             }
             if (!dns.has("nameserver") || dns.isNull("nameserver")) dns.put("nameserver", defaultDnsServers());
-            if (!dns.has("default-nameserver") || dns.isNull("default-nameserver")) dns.put("default-nameserver", defaultDnsServers());
+            if (!dns.has("default-nameserver") || dns.isNull("default-nameserver")) dns.put("default-nameserver", bootstrapDnsServers());
+            if (!dns.has("direct-nameserver") || dns.isNull("direct-nameserver")) dns.put("direct-nameserver", defaultDnsServers());
             dns.remove("listen");
             runtime.put("dns", dns);
         } catch (Exception ignored) {
