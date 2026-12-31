@@ -7,6 +7,12 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 核心使用 mihomo 官方 Android 二进制，流量接管由 Android 自己的 `VpnService` 完成，
 用来替代 Windows 版的系统代理 / TUN（`native/Network.cs`）。
 
+## 下载安装
+
+- 发布页：[Releases · v1.0.0-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.0-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.0-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.0-debug/ClashNova-Android-1.0.0-debug.apk)（77 MB，debug 签名）
+- SHA-256：`28cc0f86c03a1b2013f86c98fe32202f497aa2a589756d45b4d60e6f47f923ed`
+
 ## 当前状态
 
 - `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（约 77 MB，含 arm64-v8a / armeabi-v7a / x86_64）。
