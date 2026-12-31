@@ -667,7 +667,6 @@ import { setupUpdates } from './update.js'
       button.setAttribute('aria-pressed', String(selected))
     }
     $('#takeover-status').textContent = status.network?.proxy ? '端口 ' + status.mixedPort : '未接管'
-    $('#tun-label').textContent = status.network?.tun ? 'VPN 已接管' : '未接管'
     renderOutlets(traffic, status.running)
     renderGroupsSummary(groups, proxies.current)
   }
@@ -986,13 +985,14 @@ import { setupUpdates } from './update.js'
       const isGroup = Object.hasOwn(groupLabels, node.type)
       const linkedGroup = isGroup && groups.find(option => option.name === node.name)
       const kind = linkedGroup ? (linkedGroup.now ? '当前 · ' + prettyName(withoutFlag(linkedGroup.now)) : '由核心管理') : node.type || '代理节点'
-      const subtitle = ui.selecting === node.name ? '切换中…' : selected ? kind + ' · 已选择' : kind
+      const subtitle = ui.selecting === node.name ? '切换中…' : kind
       const main = el('button', {
         type: 'button', class: 'node-main', disabled: !selectable || selected || Boolean(ui.selecting),
         title: node.name + ' · ' + (selectable ? selected ? '当前选择' : '切换到此节点' : '此组由 mihomo 自动选择'),
         'aria-pressed': String(selected), onclick: () => chooseNode(group, node.name),
-      }, identity.badge,
-      el('span', { class: 'node-label' }, el('b', { class: 'node-name' }, identity.text),
+      },
+      el('span', { class: 'node-head' }, identity.badge, el('b', { class: 'node-name' }, identity.text)),
+      el('span', { class: 'node-label' },
         el('small', null, selected ? icon('check') : null, subtitle)))
       const item = el('div', { class: 'node' + (selected ? ' on' : '') }, main)
       if (linkedGroup) {
@@ -1111,6 +1111,8 @@ import { setupUpdates } from './update.js'
     const devices = network.addresses || []
     const waiting = Boolean(ui.networkBusy || status.starting)
     const ready = status.running && !waiting
+    const hasProfile = Boolean(status.activeProfileId || status.activeProfileName)
+    const tunAllowed = hasProfile && !waiting
     const ports = $('#net-port')
     const mapping = {
       proxy: ['#net-proxy', '#chk-takeover'],
@@ -1121,14 +1123,27 @@ import { setupUpdates } from './update.js'
       for (const selector of selectors) {
         const control = $(selector)
         control.checked = Boolean(network[name])
-        control.disabled = !ready || (name === 'lan' && !devices.length && !network.lan)
+        control.disabled = name === 'tun'
+          ? !tunAllowed
+          : !ready || (name === 'lan' && !devices.length && !network.lan)
+        if (name === 'tun') {
+          control.title = waiting ? '正在处理…'
+            : !hasProfile ? '请先在「配置」添加并启用配置'
+            : network.tun ? '点击关闭 VPN 接管并停止核心'
+            : '点击开启 VPN 接管并启动核心'
+        }
       }
     }
     $('#chk-autostart').checked = Boolean(status.autoStart)
     $('#network-status').textContent = waiting ? '处理中…' : status.running ? '核心已运行' : '核心未运行'
     $('#network-status').classList.toggle('ok', ready)
-    $('#network-note').textContent = network.tun || status.running ? 'VPN 已开启，流量正在经 Clash Nova 转发。关闭开关或点通知栏「断开 VPN」即可停止。'
-      : '先在「配置」导入订阅并启动，系统会弹出 VPN 授权确认。'
+    $('#network-note').textContent = network.tun
+      ? 'VPN 已开启，流量正在经 Clash Nova 转发。关闭开关或点通知栏「断开 VPN」即可停止。'
+      : waiting ? '正在启动核心并等待系统 VPN 授权…'
+      : hasProfile ? '点击「VPN 接管」开关即可启动核心并接管流量，首次开启会弹出系统授权确认。'
+      : '先在「配置」导入并启用订阅，再点击「VPN 接管」开关启动。'
+    $('#tun-label').textContent = waiting ? (network.tun ? '正在断开…' : '正在启动…')
+      : network.tun ? 'VPN 已接管' : hasProfile ? '点击开启' : '未接管'
     $('#net-address').textContent = status.running ? '127.0.0.1:' + status.mixedPort : '未启动'
     $('#tun-detail').textContent = network.tun ? 'ClashNova · 已启用' : '未启用'
     if (!ports.value || (ports.disabled && document.activeElement !== ports)) ports.value = status.requestedPort || 17890

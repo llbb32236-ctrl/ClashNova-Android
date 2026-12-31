@@ -9,12 +9,18 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.4-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.4-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.4-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.4-debug/ClashNova-Android-1.0.4-debug.apk)（77.7 MB，debug 签名）
-- SHA-256：`be433dac8cc2ef11e8235267fe365805c991ec815acb78e33015b22555dba2eb`
+- 发布页：[Releases · v1.0.5-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.5-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.5-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.5-debug/ClashNova-Android-1.0.5-debug.apk)（77.7 MB，debug 签名）
+- SHA-256：`2350189cf318fe5ac68ec6bac989e1b0706ed5b6ff8d809cd5e28d48bc46effd`
 
 ### 更新记录
 
+- `v1.0.5`（versionCode 6）：节点页改为 FlClash 风格三列排版 + VPN 接管开关可直接启动。
+  - 节点列表从单列横向长条改为 3 列竖版紧凑卡片：卡片顶部为小国旗 + 最多两行节点名，底部左侧为协议 / 当前状态，底部右侧为延迟测速或子策略组箭头；手机卡片高 78px、间距 6px，平板 / 宽屏卡片高 88px、间距 8px。
+  - 延迟 / 测速与子策略组箭头保持至少 40×40px 点击区（宽屏 48×44px），窄卡片下延迟省略信号格，保留绿色 / 橙色 / 红色延迟文字；已选节点使用主题色边框、浅色底与勾选标记。
+  - 节点页工具栏继续压缩：搜索框铺满第一列，排序 / 本组测速与搜索同排（320px 下本组测速收为 42px 图标按钮）；模拟首屏完整可见节点 393×852 为全部 15 个、360×640 为 12 个（4 行）、320×568 为 9 个（3 行），较 `v1.0.4` 的 9 / 5 / 4 个明显增加。
+  - 修复「VPN 接管只能关闭、不能在核心停止时开启」：停止状态下只要已有当前配置，概览页和网络页的 VPN 开关都保持可点击，点击后直接走 `desktop.tun {enabled:true}` → `ensureRunning()` → 系统 VPN 授权 → 启动 mihomo；处理中 / 启动中禁用防重复，无当前配置时禁用并提示先在「配置」启用配置。概览中的状态文案会显示「点击开启 / 正在启动… / VPN 已接管 / 正在断开…」。
+  - 已通过模拟断言：3 列网格（393 / 360 / 350 / 341 / 320 / 768）、无横向溢出、卡片文字与测速按钮不重叠、控件高度 ≥40px、单节点测速、子策略组箭头跳转、自建策略组新建 / 使用 / 编辑 / 删除、深浅色主题，以及概览 / 网络页 VPN 开关「停止 → 重新启动」和无配置禁用路径。
 - `v1.0.4`（versionCode 5）：节点页紧凑化（参考 FlClash 安卓版）+ 自建策略组显示适配。
   - 手机端节点页改为两行工具栏：第一行「策略组 + 新建策略组 + 本组测速」，第二行「搜索 + 默认排序」，不再让搜索和排序各占一整行。
   - 节点行高度从 64px 降到 52px、行间距从 9px 降到 6px、头像从 34px 降到 28px；节点名称与协议单行省略，延迟 / 测速按钮 42px 高并靠右对齐，视觉对齐 FlClash 的紧凑代理卡片。
@@ -40,13 +46,15 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 5` / `v1.0.4`，77,742,504 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 6` / `v1.0.5`，77,743,276 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
+- APK 内 `assets/page/android.css` 与 `assets/page/app.js` 的 SHA-256 与仓库源文件一致，已确认打包的是 `v1.0.5` 更新后的页面资源。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
 - 真机反馈：`v1.0.0` 复现 `yaml: found unknown escape character`，已在 `v1.0.1` 修复；`v1.0.1` 复现「核心未启用 VPN 接管」，已在 `v1.0.2` 修复（自编译核心 + DNS 修正）。
 - `v1.0.3` 为界面改版，核心与 VPN 逻辑同 `v1.0.2`；底部导航、顶部栏、底部弹层、各页布局、系统栏同步与返回键已通过 393×852 / 360×640 移动视口模拟与交互脚本验证，并重新编译 APK。
 - `v1.0.4` 在 `v1.0.3` 基础上压缩节点页（参考 FlClash 安卓版）：节点行 64→52px、行间距 9→6px、头像 34→28px、工具栏两行布局、策略组 Tab 44→40px；393×852 首屏完整可见节点由 5 个增至 9 个，360×640 为 5 个，320×568 为 4 个；自建策略组的新建 / 使用 / 编辑 / 删除与深浅色显示已通过模拟交互验证，布局审计（393 / 360 / 320 / 768 / 横屏 852×393）横向溢出为 0、无小于 40px 的控件、内容不被底栏遮挡。
-- **`v1.0.4`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），VPN 建立、实际代理转发与界面真机观感需要安装后确认。
+- `v1.0.5` 已将节点页改为 3 列卡片，并修复核心停止时 VPN 开关无法点击启动的问题；模拟环境验证通过：393 / 360 / 350 / 341 / 320 / 768 与横屏 852×393 均无横向溢出、无小于 40px 控件、卡片内容不重叠；自建策略组、深色主题、VPN 停止后从概览 / 网络页重新开启、无配置时禁用逻辑均已断言通过。
+- **`v1.0.5`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），系统 VPN 授权弹窗、实际代理转发与 3 列卡片在真机上的观感需要安装后确认。
 
 ## 与桌面版对照
 
@@ -172,7 +180,7 @@ adb logcat -s NovaController NovaService NovaHttp NovaWeb
 - 桌面版功能里系统代理、局域网共享、应用内更新在 Android 上不可用，已在界面隐藏或返回明确提示。
 - 首次启动在 Android 13+ 会请求通知权限（用于显示 VPN 状态通知）。
 - 三种 ABI 的 `libmihomo.so` 全部打在一个 APK 里所以体积较大，如需可分 ABI 拆包。
-- 端到端代理转发与 `v1.0.3` / `v1.0.4` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与 `v1.0.3` / `v1.0.4` 的界面改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- 端到端代理转发与 `v1.0.3` / `v1.0.4` / `v1.0.5` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与后续界面 / 开关改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
 
 ## 依赖与许可
 
