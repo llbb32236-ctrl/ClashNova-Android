@@ -58,7 +58,7 @@ import java.util.regex.Pattern;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.5";
+    public static final String VERSION = "1.0.6";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -95,6 +95,7 @@ public class NovaController {
     private final Deque<String> logLines = new ArrayDeque<>();
     private WeakReference<MainActivity> activityRef;
     private volatile CompletableFuture<Boolean> consentFuture;
+    private UpdateManager updateManager;
 
     public NovaController(Context context) {
         this.context = context.getApplicationContext();
@@ -115,6 +116,7 @@ public class NovaController {
         byte[] token = new byte[24];
         new SecureRandom().nextBytes(token);
         sessionToken = hex(token);
+        updateManager = new UpdateManager(context, this, VERSION);
     }
 
     // ── 基础设施 ────────────────────────────────────────────────────────────
@@ -175,6 +177,25 @@ public class NovaController {
         } catch (Throwable error) {
             Log.w(TAG, "auto start failed", error);
         }
+    }
+
+    public void onUiResumed() {
+        UpdateManager manager = updateManager;
+        if (manager != null) manager.onActivityResumed();
+    }
+
+    public MainActivity currentActivity() {
+        return activityRef != null ? activityRef.get() : null;
+    }
+
+    /** 核心正在运行且已就绪时返回本机 mihomo 混合端口，供应用内更新经由代理访问 GitHub。 */
+    public int activeMixedPort() {
+        return running && ready && mixedPort > 0 ? mixedPort : -1;
+    }
+
+    /** 调起系统安装器前先断开 VPN 并停止核心，避免安装替换应用时仍有代理在运行。 */
+    public void stopCoreForUpdate() {
+        stopCoreInternal(false);
     }
 
     // ── 状态文件 ────────────────────────────────────────────────────────────
@@ -540,7 +561,12 @@ public class NovaController {
      */
     private static final int CHILD_TUN_FD = 2;
 
-    private JSONObject tunConfig(int parentTunFd) {
+    private boolean tunIpv6Enabled() {
+        NovaService svc = NovaService.instance;
+        return svc != null && svc.isIpv6Enabled();
+    }
+
+    private JSONObject tunConfig(int parentTunFd, boolean ipv6) {
         JSONObject tun = new JSONObject();
         try {
             tun.put("enable", true);
@@ -553,9 +579,11 @@ public class NovaController {
             hijack.put("any:53");
             hijack.put("tcp://any:53");
             tun.put("dns-hijack", hijack);
-            JSONArray inet6 = new JSONArray();
-            inet6.put("fdfe:dcba:9876::1/126");
-            tun.put("inet6-address", inet6);
+            if (ipv6) {
+                JSONArray inet6 = new JSONArray();
+                inet6.put("fdfe:dcba:9876::1/126");
+                tun.put("inet6-address", inet6);
+            }
         } catch (Exception ignored) {
         }
         return tun;
@@ -573,19 +601,27 @@ public class NovaController {
         JSONObject runtime = org instanceof JSONObject ? (JSONObject) org : new JSONObject();
         try {
             if (fd > 0) {
-                runtime.put("tun", tunConfig(fd));
-                applyTunDns(runtime);
+                boolean ipv6 = tunIpv6Enabled();
+                runtime.put("tun", tunConfig(fd, ipv6));
+                applyTunDns(runtime, ipv6);
+                if (!ipv6) runtime.put("ipv6", false);
             }
         } catch (Exception ignored) {
         }
         return runtime;
     }
 
+    private static final String[] DNS_SERVER_KEYS = {
+            "nameserver", "default-nameserver", "fallback", "proxy-server-nameserver", "direct-nameserver"
+    };
+
     /**
      * VPN 模式下对齐桌版 app/desktop/network.mjs 的 createNetworkConfig：
      * 强制开启 mihomo DNS 并默认使用 fake-ip，避免订阅未配置 dns 时 TUN 接管后无法解析域名。
+     * 底层网络没有可用 IPv6 时，同步关闭 mihomo 的 IPv6 解析并剔除 IPv6 DNS 服务器，
+     * 避免 DNS 返回 AAAA 记录后应用尝试走不可达的 IPv6 直连。
      */
-    private void applyTunDns(JSONObject runtime) {
+    private void applyTunDns(JSONObject runtime, boolean ipv6) {
         try {
             JSONObject existing = runtime.optJSONObject("dns");
             JSONObject dns = new JSONObject();
@@ -598,7 +634,25 @@ public class NovaController {
                 }
             }
             dns.put("enable", true);
-            Object nameserver = existing != null ? existing.opt("nameserver") : null;
+            if (!ipv6) {
+                dns.put("ipv6", false);
+                dns.remove("fake-ip-range6");
+                for (String key : DNS_SERVER_KEYS) {
+                    JSONArray list = dns.optJSONArray(key);
+                    if (list == null) continue;
+                    JSONArray kept = new JSONArray();
+                    for (int i = 0; i < list.length(); i++) {
+                        Object item = list.opt(i);
+                        if (!(item instanceof String) || !isIpv6Server((String) item)) kept.put(item);
+                    }
+                    dns.put(key, kept);
+                }
+            }
+            Object nameserver = dns.opt("nameserver");
+            if (!ipv6 && nameserver instanceof String && isIpv6Server((String) nameserver)) {
+                dns.remove("nameserver");
+                nameserver = null;
+            }
             boolean hasNameserver = (nameserver instanceof JSONArray && ((JSONArray) nameserver).length() > 0)
                     || (nameserver instanceof String && !((String) nameserver).isEmpty());
             if (!hasNameserver) {
@@ -610,6 +664,30 @@ public class NovaController {
             runtime.put("dns", dns);
         } catch (Exception ignored) {
         }
+    }
+
+    /** 判断 mihomo DNS 服务器条目是否指向 IPv6 字面地址（含 DoH/DoT 的 [IPv6] 主机）。 */
+    private static boolean isIpv6Server(String server) {
+        if (server == null) return false;
+        String value = server.trim();
+        if (value.isEmpty()) return false;
+        int fragment = value.indexOf('#');
+        if (fragment >= 0) value = value.substring(0, fragment);
+        int scheme = value.indexOf("://");
+        if (scheme >= 0) {
+            String rest = value.substring(scheme + 3);
+            int slash = rest.indexOf('/');
+            String authority = slash >= 0 ? rest.substring(0, slash) : rest;
+            int at = authority.lastIndexOf('@');
+            if (at >= 0) authority = authority.substring(at + 1);
+            if (authority.startsWith("[")) return true;
+            int first = authority.indexOf(':');
+            return first >= 0 && first != authority.lastIndexOf(':');
+        }
+        if (value.startsWith("[")) return true;
+        int colon = value.lastIndexOf(':');
+        if (colon >= 0 && value.substring(colon + 1).matches("\\d{1,5}")) value = value.substring(0, colon);
+        return value.indexOf(':') >= 0;
     }
 
     private Map<String, Object> baseConfig(Map<String, Object> data) {
@@ -773,6 +851,7 @@ public class NovaController {
         knownNames = profileNameSet(parsed.data);
         Map<String, Object> base = YamlConfig.buildMihomoConfig(parsed.data, nextMode, mixed, control, secret(), trustedOrigins);
         JSONObject runtime = prepareRuntime(base, profile, profile.optJSONArray("customGroups"), tunFd);
+        if (tunFd > 0) log("vpn tun ipv6=" + (tunIpv6Enabled() ? "enabled" : "disabled (no underlying IPv6)"));
         ruleTarget = ruleTargetOf(runtime);
         // 注意：不能用 org.json 的 toString()。Android 的 JSONStringer 会把 "/" 写成 "\/",
         // 而 mihomo 使用的 go-yaml v3 不接受 "/" 转义，会报 yaml: found unknown escape character。
@@ -1766,8 +1845,13 @@ public class NovaController {
                 result.put("routes", new JSONObject());
                 return result;
             }
+            case "updates.status":
+            case "updates.reveal": return updateManager.status();
+            case "updates.check": return updateManager.check();
+            case "updates.download": return updateManager.download();
+            case "updates.cancel": return updateManager.cancel();
+            case "updates.install": return updateManager.install();
             default:
-                if (action.startsWith("updates.")) throw new NovaError("Android 版请通过 APK 安装更新，暂不支持应用内更新");
                 throw new NovaError("未知操作：" + action);
         }
     }

@@ -27,6 +27,7 @@ public class NovaService extends VpnService {
 
     public static volatile NovaService instance;
     private volatile ParcelFileDescriptor vpnInterface;
+    private volatile boolean ipv6Enabled = false;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean foregroundStarted = false;
     private volatile boolean shuttingDown = false;
@@ -78,6 +79,11 @@ public class NovaService extends VpnService {
 
     public boolean isEstablished() {
         return vpnInterface != null;
+    }
+
+    /** 当前 tun 是否接入了 IPv6（仅在底层网络具备可用 IPv6 时为 true）。 */
+    public boolean isIpv6Enabled() {
+        return ipv6Enabled;
     }
 
     /** 服务是否正在关闭（已请求断开 VPN，但系统尚未回调 onDestroy）。 */
@@ -134,28 +140,18 @@ public class NovaService extends VpnService {
 
     private void establish() {
         try {
-            Builder builder = new Builder();
-            builder.setSession("Clash Nova");
-            builder.setMtu(9000);
-            builder.addAddress("172.19.0.1", 30);
-            builder.addRoute("0.0.0.0", 0);
-            builder.addAddress("fdfe:dcba:9876::1", 126);
-            builder.addRoute("::", 0);
-            // 网关地址会被内核的本地路由消化，DNS 必须指向同网段内的独立地址
-            // （与 ClashMetaForAndroid 一致：网关 .1 / 门户与 DNS .2），否则查询不会进入 tun。
-            builder.addDnsServer("172.19.0.2");
-            builder.addDnsServer("fdfe:dcba:9876::2");
-            builder.addRoute("172.19.0.2", 32);
-            builder.addRoute("fdfe:dcba:9876::2", 128);
-            builder.setBlocking(false);
+            boolean ipv6 = VpnIpv6.available(this);
+            ParcelFileDescriptor pfd;
             try {
-                // 本应用（以及同 uid 的 mihomo 子进程）的流量不进入 tun，避免回环。
-                builder.addDisallowedApplication(getPackageName());
+                pfd = buildTunnel(ipv6);
             } catch (Throwable error) {
-                Log.w(TAG, "addDisallowedApplication failed", error);
+                if (!ipv6) throw error;
+                Log.w(TAG, "IPv6 tunnel setup failed, falling back to IPv4-only", error);
+                ipv6 = false;
+                pfd = buildTunnel(false);
             }
-            ParcelFileDescriptor pfd = builder.establish();
             if (pfd == null) {
+                ipv6Enabled = false;
                 NovaApp.controller.onVpnEstablishFailed("未能建立 VPN 连接（可能未授权或被其他 VPN 占用）");
                 shutdownVpn();
                 return;
@@ -167,7 +163,9 @@ public class NovaService extends VpnService {
                 }
                 return;
             }
+            ipv6Enabled = ipv6;
             vpnInterface = pfd;
+            Log.i(TAG, "tun established ipv6=" + ipv6);
             updateNotification("正在启动 mihomo 核心…");
             NovaApp.controller.onVpnEstablished(pfd);
         } catch (Throwable error) {
@@ -178,10 +176,39 @@ public class NovaService extends VpnService {
         }
     }
 
+    private ParcelFileDescriptor buildTunnel(boolean ipv6) throws Exception {
+        Builder builder = new Builder();
+        builder.setSession("Clash Nova");
+        builder.setMtu(9000);
+        builder.addAddress("172.19.0.1", 30);
+        builder.addRoute("0.0.0.0", 0);
+        // 网关地址会被内核的本地路由消化，DNS 必须指向同网段内的独立地址
+        // （与 ClashMetaForAndroid 一致：网关 .1 / 门户与 DNS .2），否则查询不会进入 tun。
+        builder.addDnsServer("172.19.0.2");
+        builder.addRoute("172.19.0.2", 32);
+        if (ipv6) {
+            // 只有底层网络存在可用的全局 IPv6 地址与默认路由时才把 IPv6 接入 tun；
+            // 否则 mihomo 命中 DIRECT 的 IPv6 拨号会报 connect: network is unreachable。
+            builder.addAddress("fdfe:dcba:9876::1", 126);
+            builder.addRoute("::", 0);
+            builder.addDnsServer("fdfe:dcba:9876::2");
+            builder.addRoute("fdfe:dcba:9876::2", 128);
+        }
+        builder.setBlocking(false);
+        try {
+            // 本应用（以及同 uid 的 mihomo 子进程）的流量不进入 tun，避免回环。
+            builder.addDisallowedApplication(getPackageName());
+        } catch (Throwable error) {
+            Log.w(TAG, "addDisallowedApplication failed", error);
+        }
+        return builder.establish();
+    }
+
     /** 主动关闭 VPN 并退出前台服务。 */
     public void shutdownVpn() {
         if (shuttingDown) return;
         shuttingDown = true;
+        ipv6Enabled = false;
         ParcelFileDescriptor pfd = vpnInterface;
         vpnInterface = null;
         if (pfd != null) {
@@ -203,6 +230,7 @@ public class NovaService extends VpnService {
     @Override
     public void onRevoke() {
         // 系统或其他 VPN 应用收回权限。
+        ipv6Enabled = false;
         ParcelFileDescriptor pfd = vpnInterface;
         vpnInterface = null;
         if (pfd != null) {
@@ -227,6 +255,7 @@ public class NovaService extends VpnService {
 
     @Override
     public void onDestroy() {
+        ipv6Enabled = false;
         ParcelFileDescriptor pfd = vpnInterface;
         vpnInterface = null;
         if (pfd != null) {

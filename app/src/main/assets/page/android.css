@@ -25,7 +25,8 @@ button, .tab, .node-main, .node-test, .switch, label.toggle, label.net-switch-ro
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-#btn-update {
+/* 页面每 2 秒自动刷新，顶栏原刷新按钮位置改为应用内检查更新入口。 */
+#btn-refresh {
   display: none !important;
 }
 .shell {
@@ -38,7 +39,7 @@ main {
   padding-top: 10px;
 }
 
-/* 紧凑顶栏：仅保留品牌、运行状态、外观与刷新。 */
+/* 紧凑顶栏：仅保留品牌、运行状态、外观与检查更新。 */
 .top {
   position: sticky;
   top: 0;
@@ -101,6 +102,29 @@ main {
 .top-actions .icon {
   width: 19px;
   height: 19px;
+}
+#btn-update {
+  position: relative;
+}
+#btn-update > i {
+  display: inline-grid !important;
+}
+#btn-update > span {
+  display: none !important;
+}
+#btn-update.available {
+  color: var(--accent);
+}
+#btn-update.available::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 #btn-appearance #theme-label, #btn-appearance > i:not(#theme-icon) {
   display: none !important;
