@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <linearGradient id="nova" x1="8" y1="15" x2="116" y2="127" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#2f85ff"/>
+      <stop offset=".49" stop-color="#5054eb"/>
+      <stop offset="1" stop-color="#9a3efa"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="8" x2="116" y1="94" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b8edff"/>
+      <stop offset=".69" stop-color="#ece6ff"/>
+      <stop offset="1" stop-color="#a5c7ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="34" fill="url(#nova)"/>
+  <path d="M25 72C14 83 11 94 24 96C43 99 81 79 104 57C119 42 117 32 103 32" stroke="url(#orbit)" stroke-width="6" stroke-linecap="round"/>
+  <path d="M33 85L43 38L79 91L89 45" stroke="white" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M92 12C95 24 99 28 111 31C99 34 95 38 92 50C89 38 85 34 73 31C85 28 89 24 92 12Z" fill="#fff" stroke="#5558ea" stroke-width="3"/>
+  <path d="M24 96C40 99 70 85 93 66" stroke="url(#orbit)" stroke-width="6" stroke-linecap="round"/>
+</svg>

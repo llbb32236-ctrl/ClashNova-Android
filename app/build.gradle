@@ -1,0 +1,37 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'io.github.llbb32236ctrl.clashnova'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'io.github.llbb32236ctrl.clashnova'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            // 核心是独立进程，必须以真实文件解压到 nativeLibraryDir 才能执行。
+            useLegacyPackaging true
+        }
+    }
+}
+
+dependencies {
+    implementation files('libs/snakeyaml-2.2.jar')
+}

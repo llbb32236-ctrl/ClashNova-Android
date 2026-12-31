@@ -1,0 +1,41 @@
+/* Android WebView 适配层：在桌版响应式样式之上处理刘海、安全区与触控细节。 */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  overscroll-behavior-y: none;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.shell {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(clamp(16px, 2.3vw, 38px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 2.3vw, 38px), env(safe-area-inset-right, 0px));
+}
+button, .tab, .node-main, .node-test, .switch, label.toggle {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-update { display: none !important; }
+.toggle { min-height: 56px; cursor: pointer; }
+.nova-dialog { max-height: 92dvh; overflow-y: auto; }
+.log { -webkit-overflow-scrolling: touch; }
+.node-list, .nodes, #member-items { -webkit-overflow-scrolling: touch; }
+
+@media (max-width: 600px) {
+  .dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero.wide, .strip.wide { grid-column: 1 / -1; }
+  .strip.wide { flex-wrap: wrap; }
+  .strip.wide .seg { flex: 1 1 100%; }
+  .top-actions .btn.icon-btn { width: 36px; height: 36px; }
+  #btn-appearance { padding-inline: 10px; }
+  .form input, .form textarea, .net-card input, .search input, .quota-field input, .editor-field input {
+    font-size: 15px;
+  }
+  .item .actions .btn.small { min-height: 36px; padding-inline: 11px; }
+  .dialog-actions .btn { min-height: 42px; }
+  .editor-modes button, .group-tabs button { min-height: 38px; }
+  .node { min-height: 58px; }
+  .node-main { min-height: 54px; }
+  .facts dt, .facts dd { overflow-wrap: anywhere; }
+}

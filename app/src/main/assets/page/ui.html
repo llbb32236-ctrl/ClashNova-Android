@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="pc-session" content="%%PC_SESSION%%">
+<title>Clash Nova · 星云</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="android.css">
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <img class="brand-icon" src="icon.svg" alt="" width="40" height="40">
+      <h1>Clash Nova <span class="nova-cn">星云</span></h1>
+      <span id="pill" class="pill" role="status"><i></i><span id="pill-text">连接中</span></span>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Clash Nova">
+      <button type="button" data-tab="overview" class="tab active" aria-current="page"><i data-icon="dashboard"></i>概览</button>
+      <button type="button" data-tab="profiles" class="tab"><i data-icon="file"></i>配置</button>
+      <button type="button" data-tab="nodes" class="tab"><i data-icon="globe"></i>节点</button>
+      <button type="button" data-tab="routes" class="tab"><i data-icon="route"></i>网络</button>
+      <button type="button" data-tab="logs" class="tab"><i data-icon="log"></i>日志</button>
+    </nav>
+    <div class="top-actions">
+      <button type="button" class="btn soft" id="btn-update" aria-haspopup="dialog" aria-controls="update-dialog" title="检查软件更新" hidden><i data-icon="download"></i><span>检查更新</span></button>
+      <div id="appearance">
+        <button type="button" class="btn soft" id="btn-appearance" aria-expanded="false" aria-controls="appearance-panel" aria-label="切换主题" title="切换主题">
+          <i id="theme-icon" data-icon="monitor"></i><span id="theme-label">跟随系统</span><i data-icon="down"></i>
+        </button>
+        <div id="appearance-panel" class="popover hidden" role="group" aria-label="外观设置">
+          <h3>主题模式</h3>
+          <div class="seg theme-options" id="theme-options">
+            <button type="button" data-theme="system"><i data-icon="monitor"></i>系统</button>
+            <button type="button" data-theme="light"><i data-icon="sun"></i>浅色</button>
+            <button type="button" data-theme="dark"><i data-icon="moon"></i>深色</button>
+          </div>
+          <h3>主题色</h3>
+          <div id="accent-options">
+            <button data-accent="nova" aria-label="星云蓝紫" title="星云蓝紫"><i data-icon="check"></i></button>
+            <button data-accent="coral" aria-label="珊瑚红" title="珊瑚红"><i data-icon="check"></i></button>
+            <button data-accent="blue" aria-label="海湾蓝" title="海湾蓝"><i data-icon="check"></i></button>
+            <button data-accent="jade" aria-label="松石绿" title="松石绿"><i data-icon="check"></i></button>
+            <button data-accent="violet" aria-label="鸢尾紫" title="鸢尾紫"><i data-icon="check"></i></button>
+          </div>
+        </div>
+      </div>
+      <button id="btn-refresh" class="btn icon-btn soft" type="button" title="刷新状态" aria-label="刷新状态"><i data-icon="refresh"></i></button>
+    </div>
+  </header>
+  <main>
+    <div id="banner" class="banner hidden" role="alert"><i data-icon="alert"></i><span id="banner-text"></span><button id="banner-close" class="btn ghost small" type="button">知道了</button></div>
+    <section id="tab-overview" class="panel">
+      <div class="dashboard">
+        <article class="card hero wide">
+          <div class="hero-info">
+            <div class="eyebrow"><i data-icon="globe"></i><h2 id="node-heading">当前节点</h2><span id="active-delay"></span></div>
+            <button type="button" id="active-proxy" class="hero-node" aria-label="切换节点">
+              <span id="active-avatar"></span><strong id="active-name">正在连接…</strong><i data-icon="right"></i>
+            </button>
+            <div class="hero-chain" id="active-chain"></div>
+            <div class="hero-foot">
+              <span class="uptime" title="运行时长"><i data-icon="clock"></i><span id="ov-uptime">00:00:00</span></span>
+              <button id="btn-restart" class="text-btn" type="button" disabled><i data-icon="refresh"></i>重启</button>
+              <button id="hero-link" class="text-btn" type="button">切换节点</button>
+            </div>
+          </div>
+          <div class="power-area">
+            <svg viewBox="0 0 100 100" class="power-halo" aria-hidden="true">
+              <path d="M96.77 44.44 Q102 50 96.77 55.56 Q91.53 61.13 93.28 68.56 Q95.03 76 87.72 78.2 Q80.41 80.41 78.2 87.72 Q76 95.03 68.56 93.28 Q61.13 91.53 55.56 96.77 Q50 102 44.44 96.77 Q38.87 91.53 31.44 93.28 Q24 95.03 21.8 87.72 Q19.59 80.41 12.28 78.2 Q4.97 76 6.72 68.56 Q8.47 61.13 3.23 55.56 Q-2 50 3.23 44.44 Q8.47 38.87 6.72 31.44 Q4.97 24 12.28 21.8 Q19.59 19.59 21.8 12.28 Q24 4.97 31.44 6.72 Q38.87 8.47 44.44 3.23 Q50 -2 55.56 3.23 Q61.13 8.47 68.56 6.72 Q76 4.97 78.2 12.28 Q80.41 19.59 87.72 21.8 Q95.03 24 93.28 31.44 Q91.53 38.87 96.77 44.44 Z"/>
+            </svg>
+            <button id="btn-start" class="power" type="button" title="启动核心" aria-label="启动" disabled><i data-icon="power"></i></button>
+            <button id="btn-stop" class="power hidden" type="button" title="停止核心" aria-label="停止"><i data-icon="power"></i></button>
+          </div>
+        </article>
+        <article class="card speed upload">
+          <div class="card-head"><h2><i data-icon="upArrow"></i>上传</h2><small id="up-peak"></small></div>
+          <div class="rate"><strong id="up-speed">—</strong><span id="up-unit">B/s</span></div>
+          <div class="total">累计 <span id="up-total">—</span></div>
+          <svg class="spark" id="up-chart" viewBox="0 0 320 58" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </article>
+        <article class="card speed download">
+          <div class="card-head"><h2><i data-icon="downArrow"></i>下载</h2><small id="down-peak"></small></div>
+          <div class="rate"><strong id="down-speed">—</strong><span id="down-unit">B/s</span></div>
+          <div class="total">累计 <span id="down-total">—</span></div>
+          <svg class="spark" id="down-chart" viewBox="0 0 320 58" preserveAspectRatio="none" aria-hidden="true"></svg>
+        </article>
+        <article class="card strip wide">
+          <h2><i data-icon="route"></i>出站模式</h2>
+          <div class="seg" id="mode-seg" aria-label="出站模式">
+            <button type="button" data-mode="rule" title="根据配置中的规则分流"><i data-icon="rules"></i>规则</button>
+            <button type="button" data-mode="global" title="通过 GLOBAL 策略组选择出口"><i data-icon="globe"></i>全局</button>
+            <button type="button" data-mode="direct" title="所有流量直接连接"><i data-icon="direct"></i>直连</button>
+          </div>
+        </article>
+        <label class="card strip toggle" hidden>
+          <span class="medallion"><i data-icon="route"></i></span>
+          <span class="toggle-label"><b>系统代理</b><small id="takeover-status">未接管</small></span>
+          <input class="switch" type="checkbox" id="chk-takeover" aria-label="Windows 系统代理">
+        </label>
+        <label class="card strip toggle">
+          <span class="medallion"><i data-icon="bolt"></i></span>
+          <span class="toggle-label"><b>VPN 接管</b><small id="tun-label">未接管</small></span>
+          <input class="switch" type="checkbox" id="quick-tun" aria-label="VPN 接管">
+        </label>
+        <article class="card metric profile-metric">
+          <div class="card-head">
+            <h2><i data-icon="file"></i>当前配置</h2>
+            <div class="plan-actions">
+              <button class="icon-btn hidden" id="plan-refresh" type="button" aria-label="更新当前订阅" title="更新当前订阅和用量"><i data-icon="refresh"></i></button>
+              <button class="icon-btn" data-go="profiles" aria-label="管理配置" title="管理配置"><i data-icon="right"></i></button>
+            </div>
+          </div>
+          <div class="plan-name">
+            <button class="headline" data-go="profiles" id="ov-profile">—</button>
+            <span id="ov-expiry" class="hidden"></span>
+          </div>
+          <div class="meta" id="ov-profile-stats"></div>
+          <div class="plan-usage">
+            <div class="plan-values">
+              <span id="ov-plan">—</span>
+              <span id="plan-size"></span>
+              <button type="button" class="text-btn hidden" id="plan-edit">设置总量</button>
+            </div>
+            <div id="plan-meter" class="plan-meter hidden" role="progressbar" aria-label="套餐流量已用比例" aria-valuemin="0" aria-valuemax="100">
+              <div id="plan-fill" class="plan-fill"></div><span class="plan-remaining"></span><i></i>
+            </div>
+          </div>
+        </article>
+        <article class="card metric">
+          <div class="card-head"><h2><i data-icon="cpu"></i>核心信息</h2><button id="btn-details" class="icon-btn" type="button" aria-label="查看运行详情" title="运行详情" aria-expanded="false" aria-controls="core-details"><i data-icon="more"></i></button></div>
+          <div class="headline" id="ov-version">mihomo</div>
+          <div class="meta" id="ov-platform"></div>
+          <div class="metric-foot ports"><span>混合 <b id="ov-mixed">—</b></span><span>控制 <b id="ov-controller">—</b></span></div>
+        </article>
+        <article class="card metric">
+          <div class="card-head"><h2><i data-icon="activity"></i>活跃连接</h2><span class="live-mark" id="live-mark"></span></div>
+          <div class="headline"><strong id="connection-count">—</strong><small> 个连接</small></div>
+          <div class="split-bar" aria-hidden="true"><span id="tcp-ratio"></span><span id="udp-ratio"></span></div>
+          <div class="metric-foot legend"><span>TCP <b id="tcp-count">—</b></span><span>UDP <b id="udp-count">—</b></span></div>
+        </article>
+        <article class="card metric" hidden>
+          <div class="card-head"><h2><i data-icon="branch"></i>局域网共享</h2><button class="icon-btn" data-go="routes" aria-label="网络设置" title="网络设置"><i data-icon="right"></i></button></div>
+          <button class="headline" data-go="routes" id="share-headline">仅本机</button>
+          <div class="meta" id="share-summary">未向其他设备开放</div>
+          <div class="metric-foot"><button class="text-btn" type="button" data-go="routes">共享设置<i data-icon="right"></i></button></div>
+        </article>
+      </div>
+      <article id="core-details" class="card hidden">
+        <div class="card-head"><h2><i data-icon="cpu"></i>运行详情</h2><button type="button" class="text-btn" data-go="logs">查看日志<i data-icon="right"></i></button></div>
+        <dl class="facts" id="ov-facts"></dl>
+      </article>
+      <div class="bottom-grid">
+        <article class="card outlets">
+          <div class="card-head"><h2><i data-icon="activity"></i>实时连接</h2><small>按出站节点汇总</small></div>
+          <div id="outlet-table"></div>
+        </article>
+        <article class="card strategies">
+          <div class="card-head"><h2><i data-icon="layers"></i>策略组<span id="group-count" class="chip"></span></h2><button class="text-btn" data-go="nodes">全部节点<i data-icon="right"></i></button></div>
+          <div id="ov-groups"></div>
+        </article>
+      </div>
+    </section>
+    <section id="tab-profiles" class="panel hidden">
+      <div class="form-grid">
+        <article class="card">
+          <div class="card-head"><h2><i data-icon="link"></i>添加订阅链接</h2><span class="chip">在线订阅</span></div>
+          <div id="form-url" class="form" role="group" aria-label="添加订阅链接">
+            <input id="inp-url-name" type="text" aria-label="订阅名称" placeholder="名称（可选，默认使用域名）" autocomplete="off" maxlength="60">
+            <input id="inp-url" type="url" aria-label="订阅链接" placeholder="https://example.com/subscribe?token=…" required spellcheck="false" autocomplete="off">
+            <p class="hint">支持 Clash / mihomo YAML 及其 Base64 编码。添加后自动设为当前配置。</p>
+            <button class="btn primary" type="button">下载并添加</button>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-head"><h2><i data-icon="file"></i>粘贴 YAML 配置</h2><span class="chip">本地导入</span></div>
+          <div id="form-yaml" class="form" role="group" aria-label="粘贴 YAML 配置">
+            <input id="inp-yaml-name" type="text" aria-label="本地配置名称" placeholder="名称（可选）" autocomplete="off" maxlength="60">
+            <textarea id="inp-yaml" rows="3" aria-label="YAML 配置内容" placeholder="proxies: …" spellcheck="false"></textarea>
+            <button class="btn" type="button">保存为本地配置</button>
+          </div>
+        </article>
+      </div>
+      <article class="card">
+        <div class="card-head"><h2><i data-icon="layers"></i>已添加的配置<span id="profile-count" class="chip"></span></h2></div>
+        <div id="profile-list" class="stack"></div>
+      </article>
+    </section>
+    <section id="tab-nodes" class="panel hidden">
+      <div class="card node-panel">
+        <div class="card-head node-top">
+          <h2><i data-icon="layers"></i>策略组<button id="group-new" class="btn small soft" type="button"><i data-icon="plus"></i>新建策略组</button></h2>
+          <div class="actions">
+            <label class="search"><i data-icon="search"></i><input type="search" id="node-search" placeholder="搜索节点或协议" aria-label="搜索节点或协议"></label>
+            <select id="node-sort" aria-label="节点排序"><option value="default">默认排序</option><option value="delay">延迟优先</option><option value="name">名称排序</option></select>
+            <button id="btn-test-all" class="btn primary" type="button"><i data-icon="activity"></i><span>本组测速</span></button>
+          </div>
+        </div>
+        <div class="group-tabs" id="group-tabs" aria-label="选择策略组"></div>
+        <div id="group-details" class="group-details hidden">
+          <span class="medallion"><i data-icon="bolt"></i></span>
+          <div class="grow"><b id="custom-name"></b><p id="custom-hint" class="hint"></p><p class="hint hidden" id="retest-status" role="status"></p></div>
+          <button type="button" class="btn small" id="group-edit"><i data-icon="pencil"></i>编辑</button>
+          <button type="button" class="btn primary small" id="group-use">使用此组</button>
+        </div>
+        <div id="groups-offline" class="hidden"></div>
+        <div id="test-progress" class="test-progress hidden">
+          <div class="test-line">
+            <b id="test-title"></b>
+            <span id="test-count" role="status"></span>
+            <span id="test-running"></span>
+            <span id="test-success"></span>
+            <span id="test-failed"></span>
+            <button id="test-dismiss" class="text-btn" type="button">停止</button>
+          </div>
+          <progress id="test-meter" max="1" value="0" aria-label="本组测速进度"></progress>
+        </div>
+        <div class="node-info"><h3 id="group-heading"></h3><span class="hint" id="nodes-hint"></span></div>
+        <div id="groups"></div>
+      </div>
+    </section>
+    <section id="tab-routes" class="panel hidden">
+      <article class="card net-heading">
+        <div class="card-head"><h2><i data-icon="route"></i>网络设置</h2><span class="chip" id="network-status">核心未运行</span></div>
+        <p class="hint" id="network-note">通过 Android VPN 接管流量。开启前系统会弹出授权确认。</p>
+      </article>
+      <div class="form-grid">
+        <article class="card net-card" hidden>
+          <div class="card-head"><h2><i data-icon="monitor"></i>系统代理</h2><input class="switch" type="checkbox" id="net-proxy" aria-label="系统代理"></div>
+          <p class="hint">让遵循 Windows 系统代理的应用使用本机入口。退出时恢复接管前的设置，保留其他软件后来所做的修改。</p>
+          <div class="net-detail"><span>本机 HTTP / SOCKS5</span><b id="net-address">—</b></div>
+          <div class="net-editor">
+            <input type="number" inputmode="numeric" min="1024" max="65535" id="net-port" aria-label="首选混合端口" placeholder="17890">
+            <button type="button" class="btn" id="save-port">保存端口</button>
+          </div>
+          <p class="hint">停止核心后可修改首选端口。端口已被占用时，以概览显示的实际端口为准。</p>
+        </article>
+        <article class="card net-card">
+          <div class="card-head"><h2><i data-icon="layers"></i>VPN 接管</h2><input class="switch" type="checkbox" id="net-tun" aria-label="启用 VPN 接管"></div>
+          <p class="hint">使用 Android VpnService 创建虚拟网卡，把整机流量交给内置的 mihomo 核心分流。请先关闭其他 VPN 应用。</p>
+          <div class="net-detail"><span>虚拟网卡</span><b id="tun-detail">未启用</b></div>
+          <div class="notices"><span class="chip">VpnService</span><span class="chip">gVisor</span><span class="chip">仅本机应用</span></div>
+          <p class="hint">首次开启需要在系统弹窗中允许 Clash Nova 建立 VPN 连接。退出应用时会自动断开。本应用自身的流量不会进入 VPN，避免回环。</p>
+        </article>
+        <article class="card net-card" hidden>
+          <div class="card-head"><h2><i data-icon="branch"></i>局域网共享</h2><input class="switch" type="checkbox" id="net-share" aria-label="局域网共享"></div>
+          <p class="hint">同一局域网的其他设备填写下方地址和端口即可连接，无需用户名和密码。仅在可信网络中开启。</p>
+          <select id="net-adapter" aria-label="共享网卡"></select>
+          <div class="net-detail"><span>设备代理地址</span><b id="net-lan-address">未开启</b></div>
+          <div id="share-access" class="net-detail hidden"><span>HTTP / SOCKS5 · 免密</span><button type="button" id="copy-lan" class="btn small">复制地址</button></div>
+          <p class="hint">只共享代理服务，管理接口始终仅限本机。不要把共享端口映射到公网。</p>
+        </article>
+        <article class="card net-card">
+          <div class="card-head"><h2><i data-icon="bolt"></i>启动时连接</h2><input class="switch" type="checkbox" id="chk-autostart" aria-label="启动软件时自动连接"></div>
+          <p class="hint">打开软件时自动启动已选择的配置并建立 VPN。首次使用或授权被撤销时，系统会再次确认。</p>
+          <div class="net-detail"><span>返回键</span><b>退到后台并保持连接</b></div>
+          <p class="hint">通知栏会常驻显示 VPN 状态，可在通知中直接断开或停止服务。下拉通知点击「断开 VPN」即可停止核心并关闭虚拟网卡。</p>
+        </article>
+      </div>
+    </section>
+    <section id="tab-logs" class="panel hidden">
+      <article class="card log-card">
+        <div class="card-head flexible">
+          <h2><i data-icon="log"></i>运行日志</h2>
+          <div class="actions">
+            <label class="search"><i data-icon="search"></i><input type="search" id="log-search" placeholder="筛选日志" aria-label="筛选日志"></label>
+            <select id="log-level" aria-label="日志级别"><option value="all">全部级别</option><option value="info">信息</option><option value="warn">警告</option><option value="error">错误</option></select>
+            <button class="btn" id="btn-log-pause" type="button" aria-pressed="false">暂停更新</button>
+            <button id="btn-logs-refresh" class="btn icon-btn" aria-label="刷新日志" title="刷新日志" type="button"><i data-icon="refresh"></i></button>
+          </div>
+        </div>
+        <div id="log-pre" class="log" role="log" aria-live="off" tabindex="0"></div>
+        <div class="log-foot"><span class="hint" id="logs-hint"></span><button class="text-btn" type="button" id="btn-log-bottom">跳到最新<i data-icon="downArrow"></i></button></div>
+      </article>
+    </section>
+  </main>
+</div>
+<dialog class="nova-dialog update-dialog" id="update-dialog" aria-labelledby="update-title" aria-describedby="update-message">
+  <div class="dialog-top">
+    <img class="update-brand" src="icon.svg" alt="" width="50" height="50">
+    <button type="button" class="icon-btn dialog-dismiss" aria-label="关闭更新窗口"><i data-icon="close"></i></button>
+  </div>
+  <h2 id="update-title" role="status">检查软件更新</h2>
+  <p id="update-message" class="dialog-copy"></p>
+  <div class="dialog-info version-info">
+    <div><small>当前版本</small><b id="update-current">—</b></div>
+    <i data-icon="right"></i>
+    <div><small>最新版本</small><b id="update-latest">—</b></div>
+  </div>
+  <ul class="update-notes hidden" id="update-notes"></ul>
+  <div id="update-progress" class="hidden">
+    <div><span id="update-bytes"></span><b id="update-percent"></b></div>
+    <progress id="update-meter" max="1" value="0" aria-label="下载进度"></progress>
+  </div>
+  <div class="dialog-note"><i data-icon="info"></i><span id="update-privacy"></span></div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="update-secondary">关闭</button>
+    <button type="button" class="btn primary" id="update-action">检查更新</button>
+  </div>
+</dialog>
+<dialog class="nova-dialog group-editor" id="group-dialog" aria-labelledby="editor-title" aria-describedby="editor-caption">
+  <div class="dialog-top">
+    <h2 id="editor-title"><span class="dialog-icon"><i data-icon="layers"></i></span><span id="editor-heading">新建策略组</span></h2>
+    <button class="icon-btn dialog-dismiss" type="button" aria-label="关闭策略组编辑器"><i data-icon="close"></i></button>
+  </div>
+  <div class="editor-body">
+    <p class="hint" id="editor-caption"></p>
+    <label class="editor-field">策略组名称<input type="text" id="group-name" maxlength="48" autocomplete="off" placeholder="例如 美国优选" autofocus></label>
+    <div class="editor-modes" role="group" aria-label="分组方式">
+      <button type="button" data-kind="region"><i data-icon="globe"></i>按地区匹配</button>
+      <button type="button" data-kind="manual"><i data-icon="check"></i>手动勾选</button>
+    </div>
+    <p id="editor-help" class="hint"></p>
+    <div id="region-options" aria-label="国家和地区"></div>
+    <div class="editor-filter">
+      <label class="search"><i data-icon="search"></i><input type="search" id="member-search" placeholder="搜索节点" aria-label="查找组内节点"></label>
+      <span id="member-count" role="status"></span>
+      <button id="member-all" class="text-btn" type="button">全选</button>
+    </div>
+    <div id="member-items" aria-label="策略组节点"></div>
+    <p id="editor-error" class="hidden" role="alert"></p>
+  </div>
+  <label class="editor-retest"><span>失败立即复测<small>连接失败时重新测试组内节点，自动避开不可用线路。</small></span><input id="group-retest" class="switch" type="checkbox" checked></label>
+  <div class="dialog-actions">
+    <button id="group-delete" class="btn danger hidden" type="button">删除</button>
+    <button class="btn dialog-cancel" type="button">取消</button>
+    <button id="group-save" class="btn" type="button">仅保存</button>
+    <button id="group-apply" class="btn primary" type="button">保存并使用</button>
+  </div>
+</dialog>
+<dialog class="nova-dialog" id="network-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+  <div class="dialog-top">
+    <span class="dialog-icon" id="confirm-icon"></span>
+    <button class="icon-btn dialog-dismiss" type="button" aria-label="关闭确认窗口"><i data-icon="close"></i></button>
+  </div>
+  <h2 id="confirm-title"></h2>
+  <p class="dialog-copy" id="confirm-description"></p>
+  <div class="dialog-info"><span id="confirm-label"></span><b id="confirm-endpoint"></b></div>
+  <div class="dialog-note"><i data-icon="info"></i><span id="confirm-note"></span></div>
+  <div class="dialog-actions">
+    <button type="button" class="btn dialog-cancel" autofocus>取消</button>
+    <button type="button" class="btn primary" id="confirm-enable">确认开启</button>
+  </div>
+</dialog>
+<dialog class="nova-dialog" id="quota-dialog" aria-labelledby="quota-title">
+  <div class="dialog-top">
+    <span class="dialog-icon"><i data-icon="activity"></i></span>
+    <button class="icon-btn dialog-dismiss" type="button" aria-label="关闭套餐设置"><i data-icon="close"></i></button>
+  </div>
+  <h2 id="quota-title">设置套餐总量</h2>
+  <p class="dialog-copy" id="quota-caption"></p>
+  <label class="quota-field"><input id="quota-gb" aria-label="套餐总量，单位 GB" type="number" inputmode="decimal" min="0.01" step="any" placeholder="输入套餐总量" autofocus><span>GB</span></label>
+  <p id="quota-error" role="alert" class="hidden"></p>
+  <div class="dialog-note"><i data-icon="info"></i><span>仅用于本机显示。订阅更新后若提供总量，将优先使用订阅数据。</span></div>
+  <div class="dialog-actions">
+    <button class="btn dialog-cancel" type="button">取消</button>
+    <button class="btn primary" id="quota-save" type="button">保存</button>
+  </div>
+</dialog>
+<div id="toast" class="toast hidden" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

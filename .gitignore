@@ -1,0 +1,10 @@
+.gradle/
+.gradle-home/
+.preview/
+build/
+app/build/
+local.properties
+*.log
+.idea/
+*.iml
+
