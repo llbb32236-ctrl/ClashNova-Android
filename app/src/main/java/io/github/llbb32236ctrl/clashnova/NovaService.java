@@ -334,16 +334,7 @@ public class NovaService extends VpnService {
 
     private void updateSpeedNotification(NovaController.NotificationTraffic traffic) {
         String total = "↑ " + formatRate(traffic.uploadRate) + "  ↓ " + formatRate(traffic.downloadRate);
-        String direct = "直连 ↑ " + formatRate(traffic.directUploadRate) + " ↓ " + formatRate(traffic.directDownloadRate);
-        String proxy = "代理 ↑ " + formatRate(traffic.proxyUploadRate) + " ↓ " + formatRate(traffic.proxyDownloadRate);
-        if (!foregroundStarted || shuttingDown) return;
-        main.post(() -> {
-            if (shuttingDown) return;
-            try {
-                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(total, direct, proxy));
-            } catch (Throwable ignored) {
-            }
-        });
+        updateNotification(total);
     }
 
     /** 主动关闭 VPN 并退出前台服务。 */

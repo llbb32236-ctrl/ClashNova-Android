@@ -9,12 +9,16 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.14-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.14-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.14-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.14-debug/ClashNova-Android-1.0.14-debug.apk)（77.8 MB，debug 签名）
-- SHA-256：`62d5e7d4bd8f00179494e7b8c0a10d9530d95beb7f791a95ce1defd797389116`
+- 发布页：[Releases · v1.0.15-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.15-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.15-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.15-debug/ClashNova-Android-1.0.15-debug.apk)（77.8 MB，debug 签名）
+- SHA-256：`c152e3e10ef4376d2c7c8d644ce56c6ead0181b8034cff2ca975035ab3104475`
 
 ### 更新记录
 
+- `v1.0.15`（versionCode 16）：通知栏只显示总网速。
+  - 收起通知只显示总上行 / 下行速度。
+  - 移除直连和代理速度明细显示，通知不再使用展开详情内容。
+  - 验证：Java 编译、DNS / 更新逻辑检查、页面回归和 VPN 开关回归通过。
 - `v1.0.14`（versionCode 15）：调整通知栏默认收起布局。
   - 使用标准 `InboxStyle`，收起状态只显示总速度。直连和代理两行放到系统展开视图。
   - 移除 `setSubText` 和 `setContentInfo` 造成的多行收起显示。
@@ -94,7 +98,7 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 15` / `v1.0.14`，77,768,704 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 16` / `v1.0.15`，77,768,328 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - APK 内 `assets/page/android.css`、`assets/page/ui.html`、`assets/page/update.js` 与 `assets/page/app.js` 的 SHA-256 与仓库源文件一致；AndroidManifest 已核对包含 `REQUEST_INSTALL_PACKAGES` 权限与 `UpdateProvider`（`exported=false`、`grantUriPermissions=true`）。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
@@ -111,7 +115,8 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 - `v1.0.12` 修复 GitHub 403 / 429 的代理到直连回退，更新检查和 APK 下载共用回退策略。
 - `v1.0.13` 调整通知栏为默认收起布局，并将默认 gstatic 健康检查升级为 HTTPS。
 - `v1.0.14` 使用标准通知展开视图，收起状态只保留总速度。
-- **`v1.0.14`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有 Android 真机、CPU 虚拟化未开启），系统 VPN 授权、实际代理转发、底层网络切换、IPv6 / DNS 修复、通知栏网速显示、应用内下载与系统安装器流程需要安装后确认。
+- `v1.0.15` 简化通知为单个总速度。
+- **`v1.0.15`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有 Android 真机、CPU 虚拟化未开启），系统 VPN 授权、实际代理转发、底层网络切换、IPv6 / DNS 修复、通知栏网速显示、应用内下载与系统安装器流程需要安装后确认。
 
 ## 与桌面版对照
 
