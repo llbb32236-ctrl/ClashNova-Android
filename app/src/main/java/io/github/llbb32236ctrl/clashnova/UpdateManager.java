@@ -427,7 +427,9 @@ public final class UpdateManager {
                 try {
                     result = downloadTo(candidate, part, mixed);
                 } catch (NovaError failure) {
-                    throw failure;
+                    if (!isRetryableGitHubLimit(failure)) throw failure;
+                    proxyFailure = new IOException(failure.getMessage());
+                    part.delete();
                 } catch (IOException failure) {
                     if (cancelled) throw new CancelledException();
                     proxyFailure = failure;
@@ -836,6 +838,7 @@ public final class UpdateManager {
             connection.setReadTimeout(readTimeout);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("User-Agent", "ClashNova-Android/" + currentVersion);
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
             connection.setRequestProperty("Accept", accept);
             connection.setRequestProperty("Accept-Encoding", "identity");
             connection.setRequestProperty("Cache-Control", "no-cache");
@@ -890,7 +893,9 @@ public final class UpdateManager {
             try {
                 return fetchTextOnce(new URL(url), maxBytes, mixed);
             } catch (NovaError failure) {
-                throw failure;
+                if (!isRetryableGitHubLimit(failure)) throw failure;
+                proxyFailure = new IOException(failure.getMessage());
+                Log.w(TAG, "GitHub request via mixed proxy was rate-limited, retrying direct");
             } catch (IOException failure) {
                 if (cancelled) throw new CancelledException();
                 proxyFailure = failure;
@@ -903,6 +908,12 @@ public final class UpdateManager {
             if (proxyFailure != null) failure.addSuppressed(proxyFailure);
             throw failure;
         }
+    }
+
+    private static boolean isRetryableGitHubLimit(NovaError failure) {
+        if (failure == null || failure.getMessage() == null) return false;
+        String message = failure.getMessage();
+        return message.contains("GitHub 请求受限（HTTP 403") || message.contains("GitHub 请求受限（HTTP 429");
     }
 
     private String fetchTextOnce(URL url, int maxBytes, int mixedPort) throws Exception {
