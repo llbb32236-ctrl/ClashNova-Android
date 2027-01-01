@@ -128,6 +128,37 @@ public final class YamlConfig {
         return parts.length > 1 || parts[0].matches("(?i).*\\.(?:ya?ml|txt|list|mrs|rules)$");
     }
 
+    private static String secureHealthUrl(Object raw) {
+        if (!(raw instanceof String)) return null;
+        String value = (String) raw;
+        if (!value.regionMatches(true, 0, "http://www.gstatic.com/generate_204", 0,
+                "http://www.gstatic.com/generate_204".length())) return null;
+        return "https://" + value.substring("http://".length());
+    }
+
+    private static void normalizeHealthUrls(Map<String, Object> data) {
+        for (String key : new String[]{"proxy-providers", "rule-providers"}) {
+            Map<String, Object> providers = asMap(data.get(key));
+            if (providers == null) continue;
+            for (Object raw : providers.values()) {
+                Map<String, Object> provider = asMap(raw);
+                if (provider == null) continue;
+                Map<String, Object> health = asMap(provider.get("health-check"));
+                if (health == null) continue;
+                String secure = secureHealthUrl(health.get("url"));
+                if (secure != null) health.put("url", secure);
+            }
+        }
+        List<Object> groups = asList(data.get("proxy-groups"));
+        if (groups == null) return;
+        for (Object raw : groups) {
+            Map<String, Object> group = asMap(raw);
+            if (group == null) continue;
+            String secure = secureHealthUrl(group.get("url"));
+            if (secure != null) group.put("url", secure);
+        }
+    }
+
     public static void validateResources(Map<String, Object> data, List<String> trustedOrigins) {
         for (String key : new String[]{"proxy-providers", "rule-providers"}) {
             Object collection = data.get(key);
@@ -171,6 +202,7 @@ public final class YamlConfig {
                 if (profileData.containsKey(key)) source.put(key, Json.plain(profileData.get(key)));
             }
         }
+        normalizeHealthUrls(source);
         validateResources(source, trustedOrigins);
         Map<String, Object> dns = asMap(source.get("dns"));
         if (dns != null) {

@@ -122,10 +122,14 @@ public class NovaService extends VpnService {
     }
 
     private Notification buildNotification(String text) {
-        return buildNotification(text, null);
+        return buildNotification(text, null, null);
     }
 
     private Notification buildNotification(String text, String detail) {
+        return buildNotification(text, detail, null);
+    }
+
+    private Notification buildNotification(String text, String detail, String info) {
         Intent open = new Intent(this, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
@@ -140,10 +144,8 @@ public class NovaService extends VpnService {
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .addAction(new Notification.Action.Builder(R.drawable.ic_notify, "断开 VPN", stopIntent).build());
-        if (detail != null && !detail.isEmpty()) {
-            builder.setSubText(detail);
-            builder.setStyle(new Notification.BigTextStyle().bigText(text + "\n" + detail));
-        }
+        if (detail != null && !detail.isEmpty()) builder.setSubText(detail);
+        if (info != null && !info.isEmpty()) builder.setContentInfo(info);
         return builder.build();
     }
 
@@ -327,9 +329,16 @@ public class NovaService extends VpnService {
 
     private void updateSpeedNotification(NovaController.NotificationTraffic traffic) {
         String total = "↑ " + formatRate(traffic.uploadRate) + "  ↓ " + formatRate(traffic.downloadRate);
-        String detail = "直连 ↑ " + formatRate(traffic.directUploadRate) + " ↓ " + formatRate(traffic.directDownloadRate)
-                + " · 代理 ↑ " + formatRate(traffic.proxyUploadRate) + " ↓ " + formatRate(traffic.proxyDownloadRate);
-        updateNotification(total, detail);
+        String direct = "直连 ↑ " + formatRate(traffic.directUploadRate) + " ↓ " + formatRate(traffic.directDownloadRate);
+        String proxy = "代理 ↑ " + formatRate(traffic.proxyUploadRate) + " ↓ " + formatRate(traffic.proxyDownloadRate);
+        if (!foregroundStarted || shuttingDown) return;
+        main.post(() -> {
+            if (shuttingDown) return;
+            try {
+                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(direct, proxy, total));
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
     /** 主动关闭 VPN 并退出前台服务。 */
