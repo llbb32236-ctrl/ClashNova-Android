@@ -19,12 +19,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 仅监听 127.0.0.1 的页面与 RPC 服务，对应桌版 main.mjs 的 clashnova:// 协议处理。 */
 public final class LocalServer {
     private static final String TAG = "NovaHttp";
     private static final int MAX_BODY = 2 * 1024 * 1024;
     private static final int MAX_HEADER = 64 * 1024;
+    private static final int MAX_CONNECTIONS = 32;
     private static final Map<String, String> FILES = new HashMap<>();
     private static final Map<String, String> MIME = new HashMap<>();
 
@@ -53,6 +55,7 @@ public final class LocalServer {
     private ServerSocket socket;
     private ExecutorService pool;
     private volatile boolean closed;
+    private final AtomicInteger activeConnections = new AtomicInteger();
 
     public LocalServer(NovaController controller, AssetManager assets, String token) {
         this.controller = controller;
@@ -63,7 +66,7 @@ public final class LocalServer {
     public synchronized void start() throws IOException {
         if (socket != null) return;
         socket = new ServerSocket(0, 32, InetAddress.getByName("127.0.0.1"));
-        pool = Executors.newCachedThreadPool(runnable -> {
+        pool = Executors.newFixedThreadPool(8, runnable -> {
             Thread thread = new Thread(runnable, "nova-http-worker");
             thread.setDaemon(true);
             return thread;
@@ -81,7 +84,22 @@ public final class LocalServer {
         while (!closed) {
             try {
                 Socket client = socket.accept();
-                pool.execute(() -> handle(client));
+                int active = activeConnections.incrementAndGet();
+                if (active > MAX_CONNECTIONS) {
+                    activeConnections.decrementAndGet();
+                    try {
+                        client.close();
+                    } catch (IOException ignored) {
+                    }
+                    continue;
+                }
+                pool.execute(() -> {
+                    try {
+                        handle(client);
+                    } finally {
+                        activeConnections.decrementAndGet();
+                    }
+                });
             } catch (IOException error) {
                 if (!closed) Log.w(TAG, "accept failed: " + error.getMessage());
             }
@@ -207,7 +225,7 @@ public final class LocalServer {
                 }
                 byte[] content = readAsset(name);
                 if (name.equals("ui.html")) {
-                    String html = new String(content, StandardCharsets.UTF_8).replace("%%PC_SESSION%%", token);
+                    String html = new String(content, StandardCharsets.UTF_8).replace("%%PC_SESSION%%", "");
                     content = html.getBytes(StandardCharsets.UTF_8);
                     String csp = "Content-Security-Policy: default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'\r\nReferrer-Policy: no-referrer\r\n";
                     writeResponse(output, 200, "text/html; charset=utf-8", content, csp);

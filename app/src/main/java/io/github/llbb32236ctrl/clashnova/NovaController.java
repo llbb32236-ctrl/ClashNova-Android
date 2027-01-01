@@ -58,10 +58,11 @@ import java.util.regex.Pattern;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.9";
+    public static final String VERSION = "1.0.10";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
+    private static final long MAX_CORE_LOG_BYTES = 5L * 1024 * 1024;
     private static final String DEFAULT_DELAY_URL = "https://www.gstatic.com/generate_204";
     private static final String[] GEO_FILES = {"GeoSite.dat", "geoip.metadb"};
     private static final String[] THEMES = {"system", "light", "dark"};
@@ -93,9 +94,13 @@ public class NovaController {
     private volatile String lastCoreProblem = null;
 
     private final Deque<String> logLines = new ArrayDeque<>();
+    private final Object coreLogLock = new Object();
     private WeakReference<MainActivity> activityRef;
     private volatile CompletableFuture<Boolean> consentFuture;
     private UpdateManager updateManager;
+    private final Object testAllLock = new Object();
+    private boolean testingAllNodes = false;
+    private static final int MAX_BATCH_TEST_NODES = 100;
 
     public NovaController(Context context) {
         this.context = context.getApplicationContext();
@@ -165,6 +170,10 @@ public class NovaController {
 
     public void attachActivity(MainActivity activity) {
         activityRef = new WeakReference<>(activity);
+    }
+
+    public String uiSessionToken() {
+        return sessionToken;
     }
 
     public void detachActivity(MainActivity activity) {
@@ -384,9 +393,14 @@ public class NovaController {
             logLines.addLast(line);
             while (logLines.size() > 500) logLines.removeFirst();
         }
-        try (FileOutputStream output = new FileOutputStream(coreLog, true)) {
-            output.write((line + "\n").getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable ignored) {
+        synchronized (coreLogLock) {
+            try {
+                if (coreLog.exists() && coreLog.length() >= MAX_CORE_LOG_BYTES) coreLog.delete();
+                try (FileOutputStream output = new FileOutputStream(coreLog, true)) {
+                    output.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -479,8 +493,11 @@ public class NovaController {
 
     public void onVpnClosed(NovaService service) {
         vpnActive = false;
-        if (running && ready && coreProcess != null && coreProcess.isAlive()) {
-            // VPN 被外部关闭后核心已无法接管流量，按停止处理，但不覆盖错误原因。
+        boolean active;
+        synchronized (coreLock) {
+            active = starting || running || ready || coreProcess != null || startFuture != null;
+        }
+        if (active) {
             lastError = "VPN 连接已断开，代理已停止";
             stopCoreInternal(true);
         }
@@ -1656,40 +1673,60 @@ public class NovaController {
 
     private JSONObject testAllNodes() throws Exception {
         if (!(running && ready)) throw new NovaError("核心正在启动，请稍候");
-        JSONObject snapshotProxies = proxies();
-        final List<String> names = new ArrayList<>(MihomoApi.testableNodes(snapshotProxies.optJSONArray("groups")));
-        final JSONObject results = new JSONObject();
-        if (!names.isEmpty()) {
-            int workers = Math.min(4, names.size());
-            ExecutorService pool = Executors.newFixedThreadPool(workers);
-            List<Future<?>> futures = new ArrayList<>();
-            for (final String name : names) {
-                futures.add(pool.submit(() -> {
-                    Long delay = null;
-                    try {
-                        JSONObject result = testNode(name, 4000);
-                        delay = result.isNull("delay") ? null : result.optLong("delay");
-                    } catch (Throwable ignored) {
+        synchronized (testAllLock) {
+            if (testingAllNodes) throw new NovaError("全部测速正在进行，请稍候");
+            testingAllNodes = true;
+        }
+        try {
+            JSONObject snapshotProxies = proxies();
+            List<String> allNames = new ArrayList<>(MihomoApi.testableNodes(snapshotProxies.optJSONArray("groups")));
+            boolean truncated = allNames.size() > MAX_BATCH_TEST_NODES;
+            final List<String> names = truncated
+                    ? new ArrayList<>(allNames.subList(0, MAX_BATCH_TEST_NODES)) : allNames;
+            final JSONObject results = new JSONObject();
+            if (!names.isEmpty()) {
+                int workers = Math.min(4, names.size());
+                ExecutorService pool = Executors.newFixedThreadPool(workers);
+                List<Future<?>> futures = new ArrayList<>();
+                try {
+                    for (final String name : names) {
+                        futures.add(pool.submit(() -> {
+                            Long delay = null;
+                            try {
+                                JSONObject result = testNode(name, 4000);
+                                delay = result.isNull("delay") ? null : result.optLong("delay");
+                            } catch (Throwable ignored) {
+                            }
+                            synchronized (results) {
+                                try {
+                                    results.put(name, delay == null ? JSONObject.NULL : delay);
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }));
                     }
-                    synchronized (results) {
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                    for (Future<?> future : futures) {
+                        long remaining = deadline - System.nanoTime();
+                        if (remaining <= 0) break;
                         try {
-                            results.put(name, delay == null ? JSONObject.NULL : delay);
-                        } catch (Exception ignored) {
+                            future.get(remaining, TimeUnit.NANOSECONDS);
+                        } catch (Throwable ignored) {
                         }
                     }
-                }));
-            }
-            pool.shutdown();
-            for (Future<?> future : futures) {
-                try {
-                    future.get(20, TimeUnit.SECONDS);
-                } catch (Throwable ignored) {
+                } finally {
+                    pool.shutdownNow();
                 }
             }
+            JSONObject result = proxies();
+            result.put("results", results);
+            result.put("truncated", truncated);
+            return result;
+        } finally {
+            synchronized (testAllLock) {
+                testingAllNodes = false;
+            }
         }
-        JSONObject result = proxies();
-        result.put("results", results);
-        return result;
     }
 
     // ── 设置 / 外观 ─────────────────────────────────────────────────────────

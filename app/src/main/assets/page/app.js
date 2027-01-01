@@ -3,7 +3,9 @@ import { setupUpdates } from './update.js'
 (() => {
   const $ = (selector) => document.querySelector(selector)
   const sessionTag = $('meta[name="pc-session"]')
-  const sessionToken = sessionTag?.content
+  let bridgeToken = ''
+  try { bridgeToken = window.NovaSystem?.getSessionToken?.() || '' } catch {}
+  const sessionToken = sessionTag?.content || bridgeToken
   if (!/^[a-f0-9]{48}$/.test(sessionToken || '')) {
     $('#banner-text').textContent = '客户端启动异常，请退出并重新打开应用。'
     $('#banner').classList.remove('hidden')

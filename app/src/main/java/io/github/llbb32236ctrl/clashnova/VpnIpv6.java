@@ -47,10 +47,17 @@ public final class VpnIpv6 {
     }
 
     private static Network[] underlyingNetworks(ConnectivityManager manager) {
-        List<Network> result = new ArrayList<>();
-        addIfUsable(manager, manager.getActiveNetwork(), result);
-        for (Network network : manager.getAllNetworks()) addIfUsable(manager, network, result);
-        return result.toArray(new Network[0]);
+        List<Network> candidates = new ArrayList<>();
+        Network active = manager.getActiveNetwork();
+        addIfUsable(manager, active, candidates);
+        for (Network network : manager.getAllNetworks()) addIfUsable(manager, network, candidates);
+        for (Network network : candidates) {
+            NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+            if (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                return new Network[]{network};
+            }
+        }
+        return candidates.isEmpty() ? new Network[0] : new Network[]{candidates.get(0)};
     }
 
     private static void addIfUsable(ConnectivityManager manager, Network network, List<Network> result) {
@@ -82,6 +89,9 @@ public final class VpnIpv6 {
             if (ip instanceof Inet6Address
                     && !ip.isLoopbackAddress()
                     && !ip.isLinkLocalAddress()
+                    && !isUniqueLocal((Inet6Address) ip)
+                    && !isDocumentation((Inet6Address) ip)
+                    && !ip.isSiteLocalAddress()
                     && !ip.isAnyLocalAddress()
                     && !ip.isMulticastAddress()) {
                 hasAddress = true;
@@ -95,5 +105,17 @@ public final class VpnIpv6 {
             if (destination instanceof Inet6Address) return true;
         }
         return false;
+    }
+
+    private static boolean isUniqueLocal(Inet6Address address) {
+        return (address.getAddress()[0] & 0xfe) == 0xfc;
+    }
+
+    private static boolean isDocumentation(Inet6Address address) {
+        byte[] value = address.getAddress();
+        return (value[0] & 0xff) == 0x20
+                && (value[1] & 0xff) == 0x01
+                && (value[2] & 0xff) == 0x0d
+                && (value[3] & 0xff) == 0xb8;
     }
 }

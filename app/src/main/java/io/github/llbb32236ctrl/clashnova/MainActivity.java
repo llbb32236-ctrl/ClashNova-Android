@@ -91,6 +91,11 @@ public class MainActivity extends Activity {
         public void setBars(String statusColor, String navColor, boolean darkTheme) {
             runOnUiThread(() -> applySystemBars(statusColor, navColor, darkTheme));
         }
+
+        @JavascriptInterface
+        public String getSessionToken() {
+            return controller != null ? controller.uiSessionToken() : "";
+        }
     }
 
     private static int parseColor(String value, int fallback) {

@@ -5,7 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -27,6 +29,7 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -77,6 +80,7 @@ public final class UpdateManager {
     private final Context context;
     private final NovaController controller;
     private final String currentVersion;
+    private final long currentVersionCode;
     private final File updatesDir;
 
     private String phase = "idle";
@@ -97,6 +101,13 @@ public final class UpdateManager {
         this.context = context.getApplicationContext();
         this.controller = controller;
         this.currentVersion = currentVersion;
+        long versionCode = 0;
+        try {
+            PackageInfo info = this.context.getPackageManager().getPackageInfo(this.context.getPackageName(), 0);
+            versionCode = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+        } catch (Throwable ignored) {
+        }
+        this.currentVersionCode = versionCode;
         this.updatesDir = new File(this.context.getFilesDir(), "updates");
     }
 
@@ -544,22 +555,51 @@ public final class UpdateManager {
     private String inspectArchive(File file, Candidate candidate) {
         try {
             PackageManager manager = context.getPackageManager();
-            PackageInfo archive = manager.getPackageArchiveInfo(file.getAbsolutePath(), 0);
-            if (archive == null) {
-                // Android 11+ 对部分设备可能因包可见性拿不到归档信息，此时仍以 GitHub 发布页的 SHA-256 为准。
-                Log.w(TAG, "getPackageArchiveInfo returned null; relying on SHA-256 digest");
-                return null;
-            }
+            int flags = Build.VERSION.SDK_INT >= 28
+                    ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+            PackageInfo archive = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+            if (archive == null) return "无法解析更新包，已阻止安装";
             if (!context.getPackageName().equals(archive.packageName)) return "更新包的包名与当前应用不一致，已阻止安装";
             String version = parseVersion(archive.versionName);
             if (version == null || compareVersions(version, candidate.version) != 0) {
                 return "更新包版本与发布信息不一致，已阻止安装";
             }
+            long archiveVersionCode = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
+            if (archiveVersionCode <= currentVersionCode) return "更新包版本号没有高于当前版本，已阻止安装";
+            if (!sameSigningCertificate(manager, archive, flags)) return "更新包签名与当前应用不一致，已阻止安装";
             return null;
         } catch (Throwable failure) {
             Log.w(TAG, "archive inspection failed", failure);
-            return null;
+            return "无法验证更新包签名或版本，已阻止安装";
         }
+    }
+
+    private boolean sameSigningCertificate(PackageManager manager, PackageInfo archive, int flags) throws Exception {
+        PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
+        Signature[] expected;
+        Signature[] actual;
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (installed.signingInfo == null || archive.signingInfo == null) return false;
+            expected = installed.signingInfo.hasMultipleSigners()
+                    ? installed.signingInfo.getApkContentsSigners() : installed.signingInfo.getSigningCertificateHistory();
+            actual = archive.signingInfo.hasMultipleSigners()
+                    ? archive.signingInfo.getApkContentsSigners() : archive.signingInfo.getSigningCertificateHistory();
+        } else {
+            expected = installed.signatures;
+            actual = archive.signatures;
+        }
+        if (expected == null || actual == null || expected.length != actual.length) return false;
+        for (Signature signature : expected) {
+            boolean found = false;
+            for (Signature candidate : actual) {
+                if (Arrays.equals(signature.toByteArray(), candidate.toByteArray())) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
     }
 
     private static String hashFile(File file) {

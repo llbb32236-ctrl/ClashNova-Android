@@ -4,6 +4,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -28,6 +29,7 @@ import java.util.regex.Pattern;
 public final class MihomoApi {
     public static final Set<String> GROUP_TYPES = new HashSet<>(Arrays.asList("Selector", "URLTest", "Fallback", "LoadBalance", "Relay"));
     public static final Set<String> BUILT_INS = new HashSet<>(Arrays.asList("DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"));
+    private static final int MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
     private static final Pattern NOTICE = Pattern.compile(
             "^[^\\p{L}\\p{N}]*(?:剩余流量|流量剩余|已使用流量|已用流量|总流量|流量总计|套餐总量|套餐到期(?:时间)?|到期时间|过期时间|(?:距离)?下次(?:流量)?重置(?:剩余|时间)?|流量重置(?:时间)?|traffic left|remaining traffic|traffic used|used traffic|total traffic|expir(?:e[sd]?|y)(?: date)?)(?:\\s*[：:|｜]|\\s+\\d)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -56,8 +58,12 @@ public final class MihomoApi {
     private static String readAll(InputStream stream) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
-        int read;
-        while ((read = stream.read(buffer)) != -1) out.write(buffer, 0, read);
+        int read, total = 0;
+        while ((read = stream.read(buffer)) != -1) {
+            total += read;
+            if (total > MAX_RESPONSE_BYTES) throw new IOException("mihomo API 响应过大");
+            out.write(buffer, 0, read);
+        }
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
