@@ -19,6 +19,8 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
+import java.util.Locale;
+
 /**
  * Android 的 VPN 接管层：VpnService 建立 tun 网卡，把文件描述符交给 mihomo 核心。
  * 对应桌版 native/Network.cs 的 TUN 能力，但这里是 Android 自己的 VpnService。
@@ -35,6 +37,8 @@ public class NovaService extends VpnService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean foregroundStarted = false;
     private volatile boolean shuttingDown = false;
+    private volatile boolean trafficMonitoring = false;
+    private volatile Thread trafficThread;
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback networkCallback;
 
@@ -67,6 +71,7 @@ public class NovaService extends VpnService {
             if (vpnInterface != null) {
                 // 已经建立：把现有 fd 交还给控制器继续启动核心。
                 NovaApp.controller.onVpnEstablished(vpnInterface);
+                startTrafficMonitor();
                 return;
             }
             establish();
@@ -117,12 +122,16 @@ public class NovaService extends VpnService {
     }
 
     private Notification buildNotification(String text) {
+        return buildNotification(text, null);
+    }
+
+    private Notification buildNotification(String text, String detail) {
         Intent open = new Intent(this, MainActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent content = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Intent stop = new Intent(this, NovaService.class).setAction(ACTION_STOP);
         PendingIntent stopIntent = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, CHANNEL_ID)
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setContentTitle("Clash Nova · 星云")
                 .setContentText(text)
@@ -130,16 +139,24 @@ public class NovaService extends VpnService {
                 .setOngoing(true)
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
-                .addAction(new Notification.Action.Builder(R.drawable.ic_notify, "断开 VPN", stopIntent).build())
-                .build();
+                .addAction(new Notification.Action.Builder(R.drawable.ic_notify, "断开 VPN", stopIntent).build());
+        if (detail != null && !detail.isEmpty()) {
+            builder.setSubText(detail);
+            builder.setStyle(new Notification.BigTextStyle().bigText(text + "\n" + detail));
+        }
+        return builder.build();
     }
 
     public void updateNotification(String text) {
+        updateNotification(text, null);
+    }
+
+    private void updateNotification(String text, String detail) {
         if (!foregroundStarted || shuttingDown) return;
         main.post(() -> {
             if (shuttingDown) return;
             try {
-                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(text));
+                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(text, detail));
             } catch (Throwable ignored) {
             }
         });
@@ -176,6 +193,7 @@ public class NovaService extends VpnService {
             Log.i(TAG, "tun established ipv6=" + ipv6);
             updateNotification("正在启动 mihomo 核心…");
             NovaApp.controller.onVpnEstablished(pfd);
+            startTrafficMonitor();
         } catch (Throwable error) {
             Log.e(TAG, "establish failed", error);
             String message = error.getMessage();
@@ -271,10 +289,54 @@ public class NovaService extends VpnService {
         networkCallback = null;
     }
 
+    private void startTrafficMonitor() {
+        if (trafficMonitoring || shuttingDown) return;
+        trafficMonitoring = true;
+        Thread thread = new Thread(() -> {
+            while (trafficMonitoring && !shuttingDown && !Thread.currentThread().isInterrupted()) {
+                try {
+                    NovaController.NotificationTraffic traffic = NovaApp.controller.notificationTraffic();
+                    if (traffic != null) updateSpeedNotification(traffic);
+                    Thread.sleep(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    break;
+                } catch (Throwable error) {
+                    Log.d(TAG, "traffic notification update skipped", error);
+                }
+            }
+        }, "nova-traffic-notification");
+        thread.setDaemon(true);
+        trafficThread = thread;
+        thread.start();
+    }
+
+    private void stopTrafficMonitor() {
+        trafficMonitoring = false;
+        Thread thread = trafficThread;
+        trafficThread = null;
+        if (thread != null) thread.interrupt();
+    }
+
+    private static String formatRate(long bytesPerSecond) {
+        double value = Math.max(0, bytesPerSecond);
+        if (value >= 1024 * 1024) return String.format(Locale.ROOT, "%.1f MB/s", value / (1024 * 1024));
+        if (value >= 1024) return String.format(Locale.ROOT, "%.1f KB/s", value / 1024);
+        return String.format(Locale.ROOT, "%.0f B/s", value);
+    }
+
+    private void updateSpeedNotification(NovaController.NotificationTraffic traffic) {
+        String total = "↑ " + formatRate(traffic.uploadRate) + "  ↓ " + formatRate(traffic.downloadRate);
+        String detail = "直连 ↑ " + formatRate(traffic.directUploadRate) + " ↓ " + formatRate(traffic.directDownloadRate)
+                + " · 代理 ↑ " + formatRate(traffic.proxyUploadRate) + " ↓ " + formatRate(traffic.proxyDownloadRate);
+        updateNotification(total, detail);
+    }
+
     /** 主动关闭 VPN 并退出前台服务。 */
     public void shutdownVpn() {
         if (shuttingDown) return;
         shuttingDown = true;
+        stopTrafficMonitor();
         ipv6Enabled = false;
         ParcelFileDescriptor pfd = vpnInterface;
         vpnInterface = null;
@@ -308,6 +370,7 @@ public class NovaService extends VpnService {
             }
         }
         shuttingDown = true;
+        stopTrafficMonitor();
         try {
             NovaApp.controller.onVpnRevoked();
         } catch (Throwable error) {
@@ -324,6 +387,7 @@ public class NovaService extends VpnService {
 
     @Override
     public void onDestroy() {
+        stopTrafficMonitor();
         ipv6Enabled = false;
         ParcelFileDescriptor pfd = vpnInterface;
         vpnInterface = null;

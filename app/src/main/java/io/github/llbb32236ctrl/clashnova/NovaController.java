@@ -58,7 +58,7 @@ import java.util.regex.Pattern;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.10";
+    public static final String VERSION = "1.0.11";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -77,6 +77,10 @@ public class NovaController {
     private LocalServer server;
 
     private final Object coreLock = new Object();
+    private final Object notificationTrafficLock = new Object();
+    private final Map<String, long[]> notificationConnectionCounters = new LinkedHashMap<>();
+    private long notificationTrafficSampleAt = 0;
+    private int notificationTrafficPort = -1;
     private volatile Process coreProcess;
     private volatile boolean running = false;
     private volatile boolean ready = false;
@@ -1370,6 +1374,119 @@ public class NovaController {
             return MihomoApi.summarizeConnections(payload instanceof JSONObject ? (JSONObject) payload : null);
         } catch (Throwable error) {
             return null;
+        }
+    }
+
+    public static final class NotificationTraffic {
+        public final long uploadRate;
+        public final long downloadRate;
+        public final long directUploadRate;
+        public final long directDownloadRate;
+        public final long proxyUploadRate;
+        public final long proxyDownloadRate;
+
+        NotificationTraffic(long uploadRate, long downloadRate, long directUploadRate, long directDownloadRate,
+                            long proxyUploadRate, long proxyDownloadRate) {
+            this.uploadRate = uploadRate;
+            this.downloadRate = downloadRate;
+            this.directUploadRate = directUploadRate;
+            this.directDownloadRate = directDownloadRate;
+            this.proxyUploadRate = proxyUploadRate;
+            this.proxyDownloadRate = proxyDownloadRate;
+        }
+    }
+
+    private static long nonNegativeLong(JSONObject object, String key) {
+        double value = object.optDouble(key, 0);
+        if (Double.isNaN(value) || Double.isInfinite(value) || value <= 0) return 0;
+        return Math.min((long) value, Long.MAX_VALUE);
+    }
+
+    private static boolean isDirectConnection(JSONArray chains) {
+        if (chains == null) return false;
+        for (int i = 0; i < chains.length(); i++) {
+            String chain = chains.optString(i, "");
+            if ("DIRECT".equalsIgnoreCase(chain)
+                    || "PASS".equalsIgnoreCase(chain)
+                    || "COMPATIBLE".equalsIgnoreCase(chain)) return true;
+        }
+        return false;
+    }
+
+    private static String notificationConnectionKey(JSONObject connection, JSONObject metadata, JSONArray chains) {
+        String id = connection.optString("id", "");
+        if (!id.isEmpty()) return id;
+        return (metadata == null ? "" : metadata.optString("source", "")) + "|"
+                + (metadata == null ? "" : metadata.optString("destination", "")) + "|"
+                + (chains == null ? "" : chains.toString());
+    }
+
+    public NotificationTraffic notificationTraffic() {
+        synchronized (notificationTrafficLock) {
+            if (!(running && ready) || controllerPort <= 0) {
+                notificationConnectionCounters.clear();
+                notificationTrafficSampleAt = 0;
+                notificationTrafficPort = -1;
+                return null;
+            }
+            try {
+                if (notificationTrafficPort != controllerPort) {
+                    notificationConnectionCounters.clear();
+                    notificationTrafficSampleAt = 0;
+                    notificationTrafficPort = controllerPort;
+                }
+                Object payload = MihomoApi.request(controllerPort, secret(), "GET", "/connections", null, 1200);
+                if (!(payload instanceof JSONObject)) return null;
+                JSONObject object = (JSONObject) payload;
+                JSONArray connections = object.optJSONArray("connections");
+                if (connections == null) connections = new JSONArray();
+                long now = System.currentTimeMillis();
+                long elapsed = notificationTrafficSampleAt > 0 ? now - notificationTrafficSampleAt : 0;
+                Map<String, long[]> current = new LinkedHashMap<>();
+                long uploadDelta = 0;
+                long downloadDelta = 0;
+                long directUploadDelta = 0;
+                long directDownloadDelta = 0;
+                long proxyUploadDelta = 0;
+                long proxyDownloadDelta = 0;
+                for (int i = 0; i < connections.length(); i++) {
+                    JSONObject connection = connections.optJSONObject(i);
+                    if (connection == null) continue;
+                    JSONObject metadata = connection.optJSONObject("metadata");
+                    JSONArray chains = connection.optJSONArray("chains");
+                    String key = notificationConnectionKey(connection, metadata, chains);
+                    long upload = nonNegativeLong(connection, "upload");
+                    long download = nonNegativeLong(connection, "download");
+                    long[] previous = notificationConnectionCounters.get(key);
+                    long uploadStep = previous == null || upload < previous[0] ? upload : upload - previous[0];
+                    long downloadStep = previous == null || download < previous[1] ? download : download - previous[1];
+                    current.put(key, new long[]{upload, download});
+                    boolean direct = isDirectConnection(chains);
+                    uploadDelta += uploadStep;
+                    downloadDelta += downloadStep;
+                    if (direct) {
+                        directUploadDelta += uploadStep;
+                        directDownloadDelta += downloadStep;
+                    } else {
+                        proxyUploadDelta += uploadStep;
+                        proxyDownloadDelta += downloadStep;
+                    }
+                }
+                notificationConnectionCounters.clear();
+                notificationConnectionCounters.putAll(current);
+                notificationTrafficSampleAt = now;
+                if (elapsed <= 0) return new NotificationTraffic(0, 0, 0, 0, 0, 0);
+                long scale = Math.max(1, elapsed);
+                return new NotificationTraffic(
+                        uploadDelta * 1000 / scale,
+                        downloadDelta * 1000 / scale,
+                        directUploadDelta * 1000 / scale,
+                        directDownloadDelta * 1000 / scale,
+                        proxyUploadDelta * 1000 / scale,
+                        proxyDownloadDelta * 1000 / scale);
+            } catch (Throwable error) {
+                return null;
+            }
         }
     }
 

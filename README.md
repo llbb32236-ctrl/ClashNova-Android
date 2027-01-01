@@ -9,12 +9,18 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.10-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.10-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.10-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.10-debug/ClashNova-Android-1.0.10-debug.apk)（77.9 MB，debug 签名）
-- SHA-256：`9f510d8c47e82fd4fbb87554e7f2b27e32be0bb9ae0d23d9c021ae4aa2224476`
+- 发布页：[Releases · v1.0.11-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.11-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.11-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.11-debug/ClashNova-Android-1.0.11-debug.apk)（77.8 MB，debug 签名）
+- SHA-256：`eac8e1363b404faa4f8e15b22fd1cf78cd87c7f35e2fbe661bb9af750804537b`
 
 ### 更新记录
 
+- `v1.0.11`（versionCode 12）：通知栏显示实时网速。
+  - 通知收起状态显示总上行 / 下行速度。
+  - 展开通知后显示直连上行 / 下行和代理上行 / 下行速度。
+  - 速度来自 mihomo `/connections` 的连接累计字节数，每秒采样一次并按连接链路分类。`DIRECT`、`PASS`、`COMPATIBLE` 归入直连，其余链路归入代理。
+  - VPN 停止、核心退出或服务销毁时停止采样线程，不影响原来的断开 VPN 通知动作。
+  - 验证：Java 编译、页面回归、DNS / 更新逻辑检查通过。通知栏的最终观感需要 Android 真机确认。
 - `v1.0.10`（versionCode 11）：安全审计修复。
   - 页面令牌不再写入 Android 本地 HTTP 服务返回的 `ui.html`。WebView 通过受限的 `NovaSystem.getSessionToken()` JS bridge 获取令牌，本地其他应用读取 `127.0.0.1` 页面时无法拿到 RPC 授权令牌。
   - 本地 HTTP 服务改用 8 个工作线程并限制最多 32 个活动连接，降低本地应用打开大量慢连接造成页面和 RPC 不可用的风险。
@@ -74,7 +80,7 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 11` / `v1.0.10`，77,856,674 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 12` / `v1.0.11`，77,767,656 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - APK 内 `assets/page/android.css`、`assets/page/ui.html`、`assets/page/update.js` 与 `assets/page/app.js` 的 SHA-256 与仓库源文件一致；AndroidManifest 已核对包含 `REQUEST_INSTALL_PACKAGES` 权限与 `UpdateProvider`（`exported=false`、`grantUriPermissions=true`）。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
@@ -87,7 +93,8 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 - `v1.0.8` 将默认 DNS 升级为阿里 DNS DoH（`223.5.5.5` / `223.6.6.6`），并为 DIRECT 出站默认配置同源 `direct-nameserver`；JVM 配置检查 48 项 + 更新逻辑 23 项通过，使用 App 实际生成的运行配置启动 mihomo v1.19.33 实测 `app-poi-cn.heytapmobi.com` / `dcc-recsys-cn.heytapmobi.com` 均解析并 DIRECT 连接成功。
 - `v1.0.9` 新增 `ACCESS_NETWORK_STATE`、VPN 物理网络绑定和网络切换更新。日志中可看到 `underlying networks reason=established networks=... applied=true`，用于确认系统已把 VPN 绑定到真实网络。
 - `v1.0.10` 完成安全审计修复，`lintDebug` 通过，确认页面令牌不在本地 HTTP HTML 响应中，核心 API 响应有大小上限，备份规则已挂载。
-- **`v1.0.10`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有可用 Android 设备、CPU 虚拟化未开启），系统 VPN 授权弹窗、实际代理转发、底层网络切换、IPv6 / DNS 修复、应用内下载与系统安装器的真机行为需要安装后确认。
+- `v1.0.11` 新增通知栏总网速、直连网速和代理网速采样，后台线程只在 VPN 服务活动时运行。
+- **`v1.0.11`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有 Android 真机、CPU 虚拟化未开启），系统 VPN 授权、实际代理转发、底层网络切换、IPv6 / DNS 修复、通知栏网速显示、应用内下载与系统安装器流程需要安装后确认。
 
 ## 与桌面版对照
 
@@ -217,7 +224,7 @@ adb logcat -s NovaController NovaService NovaHttp NovaWeb
 - 桌面版功能里系统代理、局域网共享在 Android 上不可用，已在界面隐藏或返回明确提示；应用内更新自 `v1.0.6` 起支持，但 `v1.0.5` 及更早版本需要手动安装一次 `v1.0.6`（或直接安装 `v1.0.7`）后才能使用应用内更新。
 - 首次启动在 Android 13+ 会请求通知权限（用于显示 VPN 状态通知）。
 - 三种 ABI 的 `libmihomo.so` 全部打在一个 APK 里所以体积较大，如需可分 ABI 拆包。
-- 端到端代理转发、物理网络绑定、IPv6 / DNS 回退、应用内更新的系统安装器流程与 `v1.0.3`-`v1.0.10` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与后续界面 / 开关改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
+- 端到端代理转发、物理网络绑定、IPv6 / DNS 回退、通知栏网速显示、应用内更新的系统安装器流程与 `v1.0.3`-`v1.0.11` 界面改版的真机观感尚未由开发者真机验证（`v1.0.0` / `v1.0.1` 的问题来自真机反馈，`v1.0.2` 的核心修复与后续界面 / 开关改版待真机确认）。fd 继承式 tun 交接依赖 Android `ProcessBuilder` 对 `Redirect.INHERIT` 的实现（AOSP 源码中 `std_fds[2] = 2`，子进程沿用父进程当时的 fd 2，即被 `dup2` 成 tun 的 fd）。
 - 订阅 YAML 中的代理提供方、健康检查和策略组测速 URL 会按用户配置发起网络请求。当前实现限制协议和明显的本地地址，但域名解析后的私网地址仍依赖系统网络解析结果。请只导入可信订阅，内网订阅需要额外审查。
 - `v1.0.8` 默认的 `direct-nameserver` 不跟随订阅的 `nameserver-policy`；如果依赖 `nameserver-policy` 解析内网域名，可在订阅 `dns` 中设置 `direct-nameserver-follow-policy: true` 或自定义 `direct-nameserver`。
 
