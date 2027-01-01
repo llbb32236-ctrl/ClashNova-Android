@@ -144,8 +144,13 @@ public class NovaService extends VpnService {
                 .setShowWhen(false)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .addAction(new Notification.Action.Builder(R.drawable.ic_notify, "断开 VPN", stopIntent).build());
-        if (detail != null && !detail.isEmpty()) builder.setSubText(detail);
-        if (info != null && !info.isEmpty()) builder.setContentInfo(info);
+        if ((detail != null && !detail.isEmpty()) || (info != null && !info.isEmpty())) {
+            Notification.InboxStyle style = new Notification.InboxStyle();
+            if (detail != null && !detail.isEmpty()) style.addLine(detail);
+            if (info != null && !info.isEmpty()) style.addLine(info);
+            style.setSummaryText("下拉查看直连和代理网速");
+            builder.setStyle(style);
+        }
         return builder.build();
     }
 
@@ -335,7 +340,7 @@ public class NovaService extends VpnService {
         main.post(() -> {
             if (shuttingDown) return;
             try {
-                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(direct, proxy, total));
+                getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, buildNotification(total, direct, proxy));
             } catch (Throwable ignored) {
             }
         });

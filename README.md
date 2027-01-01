@@ -9,12 +9,17 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 下载安装
 
-- 发布页：[Releases · v1.0.13-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.13-debug)
-- 直接下载 APK：[ClashNova-Android-1.0.13-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.13-debug/ClashNova-Android-1.0.13-debug.apk)（77.8 MB，debug 签名）
-- SHA-256：`357b8d2043ab6f258969025170bf315bc204e83b9bf1cd774758487b63497e7d`
+- 发布页：[Releases · v1.0.14-debug](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/tag/v1.0.14-debug)
+- 直接下载 APK：[ClashNova-Android-1.0.14-debug.apk](https://github.com/llbb32236-ctrl/ClashNova-Android/releases/download/v1.0.14-debug/ClashNova-Android-1.0.14-debug.apk)（77.8 MB，debug 签名）
+- SHA-256：`62d5e7d4bd8f00179494e7b8c0a10d9530d95beb7f791a95ce1defd797389116`
 
 ### 更新记录
 
+- `v1.0.14`（versionCode 15）：调整通知栏默认收起布局。
+  - 使用标准 `InboxStyle`，收起状态只显示总速度。直连和代理两行放到系统展开视图。
+  - 移除 `setSubText` 和 `setContentInfo` 造成的多行收起显示。
+  - Android 没有公开接口强制系统记忆的通知展开状态，首次安装或系统保留旧状态时可能需要手动收起一次。
+  - 验证：Java 编译、DNS / 更新逻辑检查、页面回归和 VPN 开关回归通过。通知栏最终样式需要 Android 真机确认。
 - `v1.0.13`（versionCode 14）：优化通知栏网速布局和健康检查地址。
   - 移除 BigText 大卡片样式，通知默认使用系统收起布局。通知内容区显示直连速度，附加信息显示代理速度，右侧显示总速度。下拉通知后再查看完整信息。
   - 健康检查和策略组测速中使用 `http://www.gstatic.com/generate_204` 时自动升级为 HTTPS，减少 HTTP HEAD 超时和 mihomo 警告。其他用户自定义 HTTP 地址保持原配置。
@@ -89,7 +94,7 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 
 ## 当前状态
 
-- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 14` / `v1.0.13`，77,768,540 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
+- `assembleDebug` 编译通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（`versionCode 15` / `v1.0.14`，77,768,704 字节，含 arm64-v8a / armeabi-v7a / x86_64）。
 - APK 已核对包含三个 ABI 的 `libmihomo.so`（自编译 `v1.19.33-nova`，含 `skip android package rules` 补丁）、`GeoSite.dat`、`geoip.metadb` 与全部页面资源。
 - APK 内 `assets/page/android.css`、`assets/page/ui.html`、`assets/page/update.js` 与 `assets/page/app.js` 的 SHA-256 与仓库源文件一致；AndroidManifest 已核对包含 `REQUEST_INSTALL_PACKAGES` 权限与 `UpdateProvider`（`exported=false`、`grantUriPermissions=true`）。
 - 核心二进制已确认带 `FileDescriptor json:"file-descriptor"` 字段，支持从继承的 fd 接管 tun。
@@ -105,7 +110,8 @@ Clash Nova 桌面版（`D:\ClashNova`）的 Android 原生姊妹项目：独立�
 - `v1.0.11` 新增通知栏总网速、直连网速和代理网速采样，后台线程只在 VPN 服务活动时运行。
 - `v1.0.12` 修复 GitHub 403 / 429 的代理到直连回退，更新检查和 APK 下载共用回退策略。
 - `v1.0.13` 调整通知栏为默认收起布局，并将默认 gstatic 健康检查升级为 HTTPS。
-- **`v1.0.13`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有 Android 真机、CPU 虚拟化未开启），系统 VPN 授权、实际代理转发、底层网络切换、IPv6 / DNS 修复、通知栏网速显示、应用内下载与系统安装器流程需要安装后确认。
+- `v1.0.14` 使用标准通知展开视图，收起状态只保留总速度。
+- **`v1.0.14`（含 `v1.0.2` 的 VPN 修复）尚未在真机上确认端到端可用**（开发机没有 Android 真机、CPU 虚拟化未开启），系统 VPN 授权、实际代理转发、底层网络切换、IPv6 / DNS 修复、通知栏网速显示、应用内下载与系统安装器流程需要安装后确认。
 
 ## 与桌面版对照
 
