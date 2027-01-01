@@ -10,6 +10,8 @@ import android.net.RouteInfo;
 
 import java.net.Inet6Address;
 import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 探测当前底层网络是否具备可用的 IPv6 出口。
@@ -26,25 +28,50 @@ public final class VpnIpv6 {
         try {
             ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
             if (manager == null) return false;
-            Network active = manager.getActiveNetwork();
-            NetworkCapabilities activeCaps = active != null ? manager.getNetworkCapabilities(active) : null;
-            if (active != null && activeCaps != null && !activeCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                return usable(manager.getLinkProperties(active));
-            }
-            // 默认网络已经是 VPN（例如重连场景）时，从其余可上网网络中挑选一条可用的 IPv6 链路。
-            for (Network network : manager.getAllNetworks()) {
-                NetworkCapabilities caps = manager.getNetworkCapabilities(network);
-                if (caps == null
-                        || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-                        || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                        || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)) {
-                    continue;
-                }
+            for (Network network : underlyingNetworks(manager)) {
                 if (usable(manager.getLinkProperties(network))) return true;
             }
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    /** 返回 VPN 之外可用于承载核心出站连接的真实网络，优先当前默认网络。 */
+    public static Network[] underlyingNetworks(Context context) {
+        try {
+            ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+            return manager == null ? new Network[0] : underlyingNetworks(manager);
+        } catch (Throwable ignored) {
+            return new Network[0];
+        }
+    }
+
+    private static Network[] underlyingNetworks(ConnectivityManager manager) {
+        List<Network> result = new ArrayList<>();
+        addIfUsable(manager, manager.getActiveNetwork(), result);
+        for (Network network : manager.getAllNetworks()) addIfUsable(manager, network, result);
+        return result.toArray(new Network[0]);
+    }
+
+    private static void addIfUsable(ConnectivityManager manager, Network network, List<Network> result) {
+        if (network == null || result.contains(network)) return;
+        NetworkCapabilities caps = manager.getNetworkCapabilities(network);
+        if (caps == null
+                || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)) return;
+        result.add(network);
+    }
+
+    public static String describe(Network[] networks) {
+        if (networks == null || networks.length == 0) return "none";
+        StringBuilder result = new StringBuilder();
+        for (Network network : networks) {
+            if (result.length() > 0) result.append(',');
+            result.append(network);
+        }
+        return result.toString();
     }
 
     public static boolean usable(LinkProperties link) {

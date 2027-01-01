@@ -58,7 +58,7 @@ import java.util.regex.Pattern;
  */
 public class NovaController {
     private static final String TAG = "NovaController";
-    public static final String VERSION = "1.0.8";
+    public static final String VERSION = "1.0.9";
     private static final int DEFAULT_MIXED = 17890;
     private static final int DEFAULT_CONTROL = 17891;
     private static final int DEFAULT_LAN = 17892;
@@ -755,7 +755,9 @@ public class NovaController {
                 sanitizeDnsPolicy(dns, key, ipv6);
             }
             if (!dns.has("nameserver") || dns.isNull("nameserver")) dns.put("nameserver", defaultDnsServers());
-            if (!dns.has("default-nameserver") || dns.isNull("default-nameserver")) dns.put("default-nameserver", bootstrapDnsServers());
+            // default-nameserver 只负责解析 DoH/DoT 服务器名称。固定为 IP 引导 DNS，
+            // 避免旧订阅留下 114/119 等明文 DNS 后继续产生超时或被网络劫持。
+            dns.put("default-nameserver", bootstrapDnsServers());
             if (!dns.has("direct-nameserver") || dns.isNull("direct-nameserver")) dns.put("direct-nameserver", defaultDnsServers());
             dns.remove("listen");
             runtime.put("dns", dns);

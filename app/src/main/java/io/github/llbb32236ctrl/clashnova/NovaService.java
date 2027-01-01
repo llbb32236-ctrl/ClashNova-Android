@@ -7,6 +7,10 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkRequest;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.Handler;
@@ -31,11 +35,14 @@ public class NovaService extends VpnService {
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean foregroundStarted = false;
     private volatile boolean shuttingDown = false;
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
 
     @Override
     public void onCreate() {
         super.onCreate();
         instance = this;
+        registerNetworkCallback();
         NotificationManager manager = getSystemService(NotificationManager.class);
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.vpn_channel), NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("显示 Clash Nova 的 VPN 连接状态");
@@ -165,6 +172,7 @@ public class NovaService extends VpnService {
             }
             ipv6Enabled = ipv6;
             vpnInterface = pfd;
+            updateUnderlyingNetworks("established");
             Log.i(TAG, "tun established ipv6=" + ipv6);
             updateNotification("正在启动 mihomo 核心…");
             NovaApp.controller.onVpnEstablished(pfd);
@@ -180,6 +188,8 @@ public class NovaService extends VpnService {
         Builder builder = new Builder();
         builder.setSession("Clash Nova");
         builder.setMtu(9000);
+        Network[] underlying = VpnIpv6.underlyingNetworks(this);
+        if (underlying.length > 0) builder.setUnderlyingNetworks(underlying);
         builder.addAddress("172.19.0.1", 30);
         builder.addRoute("0.0.0.0", 0);
         // 网关地址会被内核的本地路由消化，DNS 必须指向同网段内的独立地址
@@ -204,6 +214,63 @@ public class NovaService extends VpnService {
         return builder.establish();
     }
 
+    private void registerNetworkCallback() {
+        try {
+            connectivityManager = getSystemService(ConnectivityManager.class);
+            if (connectivityManager == null) return;
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                    .addCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    updateUnderlyingNetworks("available");
+                }
+
+                @Override
+                public void onLost(Network network) {
+                    updateUnderlyingNetworks("lost");
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, android.net.NetworkCapabilities capabilities) {
+                    updateUnderlyingNetworks("capabilities");
+                }
+
+                @Override
+                public void onLinkPropertiesChanged(Network network, LinkProperties linkProperties) {
+                    updateUnderlyingNetworks("link-properties");
+                }
+            };
+            connectivityManager.registerNetworkCallback(request, networkCallback);
+        } catch (Throwable error) {
+            Log.w(TAG, "register network callback failed", error);
+            networkCallback = null;
+        }
+    }
+
+    private void updateUnderlyingNetworks(String reason) {
+        if (shuttingDown || vpnInterface == null) return;
+        try {
+            Network[] networks = VpnIpv6.underlyingNetworks(this);
+            boolean applied = setUnderlyingNetworks(networks.length == 0 ? null : networks);
+            Log.i(TAG, "underlying networks reason=" + reason + " networks="
+                    + VpnIpv6.describe(networks) + " applied=" + applied);
+        } catch (Throwable error) {
+            Log.w(TAG, "update underlying networks failed", error);
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        if (connectivityManager == null || networkCallback == null) return;
+        try {
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {
+        }
+        networkCallback = null;
+    }
+
     /** 主动关闭 VPN 并退出前台服务。 */
     public void shutdownVpn() {
         if (shuttingDown) return;
@@ -225,6 +292,7 @@ public class NovaService extends VpnService {
             stopSelf();
         } catch (Throwable ignored) {
         }
+        unregisterNetworkCallback();
     }
 
     @Override
@@ -245,6 +313,7 @@ public class NovaService extends VpnService {
         } catch (Throwable error) {
             Log.w(TAG, "onVpnRevoked failed", error);
         }
+        unregisterNetworkCallback();
         try {
             stopForeground(STOP_FOREGROUND_REMOVE);
         } catch (Throwable ignored) {
@@ -265,6 +334,7 @@ public class NovaService extends VpnService {
             }
         }
         if (instance == this) instance = null;
+        unregisterNetworkCallback();
         try {
             NovaApp.controller.onVpnClosed(this);
         } catch (Throwable ignored) {
